@@ -67,7 +67,8 @@ export function localReranker(model: string, batchSize = 16, maxLength = 512): R
 
 /**
  * Re-orders the first `topN` ids by reranker score; the rest keep their order after them. Ties keep the original order,
- * so a reranker that scores everything equal changes nothing.
+ * so a reranker that scores everything equal changes nothing. `boostOf` adds a constant per id to its score (used for
+ * the optional user-turn prior, see `userTurnBoost`).
  */
 export async function rerankIds(
   reranker: Reranker,
@@ -75,6 +76,7 @@ export async function rerankIds(
   ids: number[],
   textOf: (ids: number[]) => Promise<Map<number, string>>,
   topN: number,
+  boostOf: (id: number) => number = () => 0,
 ): Promise<number[]> {
   const head = ids.slice(0, topN)
   if (head.length < 2) return ids
@@ -83,6 +85,19 @@ export async function rerankIds(
     query,
     head.map((id) => texts.get(id) ?? ''),
   )
-  const order = head.map((id, i) => ({ id, i, s: scores[i] })).sort((a, b) => b.s - a.s || a.i - b.i)
+  const order = head.map((id, i) => ({ id, i, s: scores[i] + boostOf(id) })).sort((a, b) => b.s - a.s || a.i - b.i)
   return [...order.map((o) => o.id), ...ids.slice(topN)]
+}
+
+/** Questions about what the assistant said ("what did you recommend ...") get no user-turn boost. */
+const ASKS_ASSISTANT = /\byou\b.*\b(said|say|told|tell|mention|recommend|suggest|gave|give|list|provide|explain)/i
+
+/**
+ * Score bonus for the user's own messages. Most questions to a chat memory are about the user ("where did I ...?"),
+ * and web-trained re-rankers favour long, on-topic assistant replies. On LongMemEval (bench, all 479) a bonus of 3
+ * raised all-evidence recall at 4k from 70.6% to 72.9%; it did not help at 8k or 16k. Off (0) by default.
+ */
+export function userTurnBoost(query: string, role: string | null, boost: number): number {
+  if (!boost || role !== 'user' || ASKS_ASSISTANT.test(query)) return 0
+  return boost
 }

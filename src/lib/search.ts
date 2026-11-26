@@ -3,7 +3,7 @@ import { record } from './ai/llm'
 import { bm25Scores } from './bm25'
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from './indexing/embeddings'
 import { config } from './config'
-import { getReranker, rerankIds, type Reranker } from './rerank'
+import { getReranker, rerankIds, userTurnBoost, type Reranker } from './rerank'
 
 export interface SearchParams {
   q: string
@@ -174,13 +174,15 @@ export async function search(
   let rerankError: string | undefined
   if (reranker && ranked.length > 1) {
     try {
+      const roles = new Map<number, string | null>()
       const order = await rerankIds(reranker, q, ranked.map(([id]) => id), async (head) => {
-        const rows = await db.query<{ id: number; text: string }>(
-          'SELECT id, left(content_text, 2000) AS text FROM messages WHERE id = ANY($1::int[])',
+        const rows = await db.query<{ id: number; role: string | null; text: string }>(
+          'SELECT id, role, left(content_text, 2000) AS text FROM messages WHERE id = ANY($1::int[])',
           [head],
         )
+        rows.forEach((r) => roles.set(r.id, r.role))
         return new Map(rows.map((r) => [r.id, r.text]))
-      }, rerankTopN)
+      }, rerankTopN, (id) => userTurnBoost(q, roles.get(id) ?? null, config.rerankUserBoost))
       const entry = new Map(ranked)
       ranked = order.map((id) => [id, entry.get(id)!] as [number, (typeof ranked)[number][1]])
     } catch (e) {

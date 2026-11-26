@@ -38,6 +38,12 @@ The cost is latency: a median 3.3 s per search on a laptop CPU (30 messages of u
 off by default. Turn it on when answer quality matters more than speed (it applies to every search). If the model
 can't load, search falls back to the normal order and reports `rerankError`.
 
+Measured alternatives (GPU copies of the same setup, see memory-recall-bench `results/README.md`): re-ranking 100
+hits instead of 30 adds 1.4 points at 4k for ~3x the latency (`RERANK_TOP_N=50` is a cheap +1), and five larger
+re-ranker models (up to 568M parameters) are no better than this 23 MB one. `RERANK_USER_BOOST=3` gives the user's
+own messages a score bonus (not for "what did you say ..." questions), because re-rankers favour long assistant
+replies: +2.3 points at 4k (72.9%), no gain at 8k or 16k. Off by default.
+
 **Semantic search on this computer** (`EMBEDDING_PROVIDER=local`, bge-small fused with BM25), measured on the two
 question types where keyword search is weakest (all 30 preference questions and 30 random multi-session ones;
 about 75 s per question on a laptop CPU, roughly twice that with 1,500-character units, `--embed`):

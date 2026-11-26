@@ -51,6 +51,10 @@ export const config = {
   get rerankTopN() {
     return Math.max(2, Number(env('RERANK_TOP_N', '30')))
   },
+  /** Score bonus for the user's own messages when re-ranking (0 = off; 3 measured best on LongMemEval). */
+  get rerankUserBoost() {
+    return Number(env('RERANK_USER_BOOST', '0')) || 0
+  },
   get voyageApiKey() {
     return env('VOYAGE_API_KEY')
   },

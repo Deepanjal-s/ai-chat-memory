@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rerankIds, type Reranker } from '../src/lib/rerank'
+import { rerankIds, userTurnBoost, type Reranker } from '../src/lib/rerank'
 
 const texts = async (ids: number[]) => new Map(ids.map((id) => [id, `doc ${id}`]))
 const byScore = (s: Record<number, number>): Reranker => ({
@@ -22,5 +22,21 @@ describe('rerankIds', () => {
     const r: Reranker = { name: 'x', model: 'x', score: async () => ((called = true), []) }
     expect(await rerankIds(r, 'q', [7], texts, 5)).toEqual([7])
     expect(called).toBe(false)
+  })
+})
+
+describe('user-turn boost', () => {
+  it('lifts a user message over a slightly better assistant message', async () => {
+    const role: Record<number, string> = { 1: 'assistant', 2: 'user' }
+    const boost = (id: number) => userTurnBoost('where did I study?', role[id], 3)
+    expect(await rerankIds(byScore({ 1: 2, 2: 0 }), 'q', [1, 2], texts, 10)).toEqual([1, 2])
+    expect(await rerankIds(byScore({ 1: 2, 2: 0 }), 'q', [1, 2], texts, 10, boost)).toEqual([2, 1])
+  })
+
+  it('is off for questions about what the assistant said, for assistant turns, and at 0', () => {
+    expect(userTurnBoost('what did you recommend for dinner?', 'user', 3)).toBe(0)
+    expect(userTurnBoost('where did I study?', 'assistant', 3)).toBe(0)
+    expect(userTurnBoost('where did I study?', 'user', 0)).toBe(0)
+    expect(userTurnBoost('where did I study?', 'user', 3)).toBe(3)
   })
 })
