@@ -7,6 +7,7 @@ import { openDb, type Db } from '../src/lib/db/client'
 import { sha256 } from '../src/lib/hash'
 import { registerUpload, runImport } from '../src/lib/importer/import'
 import { search } from '../src/lib/search'
+import type { Reranker } from '../src/lib/rerank'
 import type { EmbeddingProvider } from '../src/lib/indexing/embeddings'
 import { embedPendingChunks } from '../src/lib/indexing/embeddings'
 import { conversation, marketingConversation, t, vk7Conversation } from './fixtures/build-export'
@@ -207,6 +208,25 @@ describe('search', () => {
     expect((await search(db, { q: 'cricket', to: '2026-04-10' }, null)).hits).toHaveLength(1)
     const r = await search(db, { q: 'PostgreSQL -schema' }, null)
     expect(r.hits.every((h) => !/schema/i.test(h.snippet))).toBe(true)
+  })
+
+  it('re-orders the top hits with a reranker, and falls back to the fused order if it fails', async () => {
+    const base = await search(db, { q: 'PostgreSQL schema' }, null, null)
+    expect(base.hits.length).toBeGreaterThanOrEqual(2)
+    const plain = (s: string) => s.replace(/[]/g, '')
+    // Toy reranker: prefers messages that do NOT mention "schema", the opposite of the keyword order.
+    const reranker: Reranker = {
+      name: 'toy',
+      model: 'toy',
+      score: async (_q, docs) => docs.map((d) => (/schema/i.test(d) ? 0 : 1)),
+    }
+    const r = await search(db, { q: 'PostgreSQL schema' }, null, reranker)
+    expect(plain(r.hits[0].snippet)).not.toMatch(/schema/i)
+    expect(r.hits.map((h) => h.messageId).sort()).toEqual(base.hits.map((h) => h.messageId).sort())
+    const broken: Reranker = { name: 'x', model: 'x', score: async () => { throw new Error('model missing') } }
+    const f = await search(db, { q: 'PostgreSQL schema' }, null, broken)
+    expect(f.rerankError).toBe('model missing')
+    expect(f.hits.map((h) => h.messageId)).toEqual(base.hits.map((h) => h.messageId))
   })
 
   it('fuses semantic matches when embeddings exist', async () => {

@@ -41,6 +41,16 @@ export const config = {
   get embeddingDim() {
     return Number(env('EMBEDDING_DIM', this.embeddingProvider === 'local' ? '384' : '1024'))
   },
+  /** Optional cross-encoder re-ranking of the top search hits, on this machine (see src/lib/rerank.ts). */
+  get reranker() {
+    return env('RERANKER', 'none') as 'none' | 'local'
+  },
+  get rerankerModel() {
+    return env('RERANKER_MODEL', 'Xenova/ms-marco-MiniLM-L-6-v2')
+  },
+  get rerankTopN() {
+    return Math.max(2, Number(env('RERANK_TOP_N', '30')))
+  },
   get voyageApiKey() {
     return env('VOYAGE_API_KEY')
   },

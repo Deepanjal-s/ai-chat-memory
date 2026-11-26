@@ -10,6 +10,7 @@ import { openDb } from './db/client'
 import { embedPendingChunks, type EmbeddingProvider } from './indexing/embeddings'
 import { registerUpload, runImport } from './importer/import'
 import { search } from './search'
+import type { Reranker } from './rerank'
 
 export interface BenchMessage { id: string; role: string; content: string }
 export interface BenchSession { id: string; messages: BenchMessage[] }
@@ -59,6 +60,8 @@ export async function rankConversation(
   conv: BenchConversation,
   workDir: string,
   provider: EmbeddingProvider | null = null,
+  reranker: Reranker | null = null,
+  rerankTopN = 30,
 ): Promise<string[]> {
   const db = await openDb({ embeddingDim: provider?.dim ?? 8 })
   try {
@@ -76,8 +79,9 @@ export async function rankConversation(
     })
     await runImport(db, batchId)
     if (provider) await embedPendingChunks(db, provider, { batchSize: 32 })
-    const { hits, semanticError } = await search(db, { q: conv.question, limit: 200 }, provider)
+    const { hits, semanticError, rerankError } = await search(db, { q: conv.question, limit: 200 }, provider, reranker, rerankTopN)
     if (semanticError) throw new Error(`semantic search failed: ${semanticError}`)
+    if (rerankError) throw new Error(`rerank failed: ${rerankError}`)
     if (!hits.length) return []
     const rows = await db.query<{ id: number; node_external_id: string }>(
       'SELECT id, node_external_id FROM messages WHERE id = ANY($1::int[])',

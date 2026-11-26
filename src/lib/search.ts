@@ -2,6 +2,8 @@ import type { Db } from './db/client'
 import { record } from './ai/llm'
 import { bm25Scores } from './bm25'
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from './indexing/embeddings'
+import { config } from './config'
+import { getReranker, rerankIds, type Reranker } from './rerank'
 
 export interface SearchParams {
   q: string
@@ -38,6 +40,8 @@ export interface SearchResult {
   conversations: ConversationHit[]
   semanticEnabled: boolean
   semanticError?: string
+  /** Set when the reranker failed; results then keep the fused order. */
+  rerankError?: string
 }
 
 export const MARK_START = '\u0001'
@@ -108,6 +112,8 @@ export async function search(
   db: Db,
   params: SearchParams,
   provider: EmbeddingProvider | null = safeProvider(),
+  reranker: Reranker | null = safeReranker(),
+  rerankTopN = config.rerankTopN,
 ): Promise<SearchResult> {
   const q = params.q.trim()
   const limit = Math.min(params.limit ?? 50, 200)
@@ -164,7 +170,23 @@ export async function search(
   keyword.forEach((r, i) => bump(r.id, i + 1, 'keyword'))
   semantic.forEach((c, i) => c.message_ids.forEach((id) => bump(id, i + 1, 'semantic')))
 
-  const ranked = [...fused.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, limit)
+  let ranked = [...fused.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, limit)
+  let rerankError: string | undefined
+  if (reranker && ranked.length > 1) {
+    try {
+      const order = await rerankIds(reranker, q, ranked.map(([id]) => id), async (head) => {
+        const rows = await db.query<{ id: number; text: string }>(
+          'SELECT id, left(content_text, 2000) AS text FROM messages WHERE id = ANY($1::int[])',
+          [head],
+        )
+        return new Map(rows.map((r) => [r.id, r.text]))
+      }, rerankTopN)
+      const entry = new Map(ranked)
+      ranked = order.map((id) => [id, entry.get(id)!] as [number, (typeof ranked)[number][1]])
+    } catch (e) {
+      rerankError = (e as Error).message
+    }
+  }
   const ids = ranked.map(([id]) => id)
   const details = ids.length
     ? await db.query<{
@@ -200,6 +222,7 @@ export async function search(
   return {
     semanticEnabled: !!provider,
     semanticError,
+    rerankError,
     conversations: conversations.map((c) => ({
       id: c.id,
       title: c.title,
@@ -228,6 +251,14 @@ export async function search(
 function safeProvider(): EmbeddingProvider | null {
   try {
     return getEmbeddingProvider()
+  } catch {
+    return null
+  }
+}
+
+function safeReranker(): Reranker | null {
+  try {
+    return getReranker()
   } catch {
     return null
   }
