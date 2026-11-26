@@ -24,6 +24,20 @@ LongMemEval_s questions (`npx tsx scripts/bench-rankings.ts`): does the message 
 
 163 questions that previously lost their evidence now keep it; 8 got worse.
 
+**Re-ranking on this computer** (`RERANKER=local`, optional): a small cross-encoder
+(`Xenova/ms-marco-MiniLM-L-6-v2`, ~23 MB, CPU) re-reads the query with each of the top 30 hits and re-orders them
+(`RERANK_TOP_N`). Same 479 questions, keyword search with and without it:
+
+| Context | Any answer message | Evidence from every answer session | Fixed / broken (all evidence) |
+|---|---|---|---|
+| 2,000 tokens | 74% → **83%** | 39% → **43%** | 35 / 14 |
+| 4,000 tokens | 85% → **91%** | 61% → **70%** | 55 / 10 |
+| 8,000 tokens | 91% → **95%** | 74% → **84%** | 52 / 7 |
+
+The cost is latency: a median 3.3 s per search on a laptop CPU (30 messages of up to 2,000 characters), so it is
+off by default. Turn it on when answer quality matters more than speed (it applies to every search). If the model
+can't load, search falls back to the normal order and reports `rerankError`.
+
 **Semantic search on this computer** (`EMBEDDING_PROVIDER=local`, bge-small fused with BM25), measured on the two
 question types where keyword search is weakest (all 30 preference questions and 30 random multi-session ones;
 about 75 s per question on a laptop CPU, roughly twice that with 1,500-character units, `--embed`):
