@@ -85,7 +85,7 @@ To set it up:
 
 | Task | How |
 |---|---|
-| **Backups** | Automatic, daily, in `<data folder>\backups` (last 7 kept). Also copy `<data folder>\raw` (the original exports) to your normal backup. Restore steps are in README.md. |
+| **Backups** | Automatic, daily, in `<data folder>\backups` (last 7 kept). Also copy `<data folder>\raw` (the original exports) to your normal backup. Restore steps are in OPERATIONS.md. |
 | **Update the app** | Replace the app folder's files (keep `.env.local`) and run `setup.cmd` again. It keeps the existing configuration. |
 | **Problems** | **Status** shows failed background work (with **Retry**), capture errors and AI errors. Logs are in `<data folder>\logs` and `logs\server.log` in the app folder. |
 | **Forgot the password** | Run `npm run hash-password -- "new password"` in the app folder, paste the result into `.env.local` (`APP_PASSWORD_HASH=…`), and restart. |
@@ -94,7 +94,7 @@ To set it up:
 ### Using it from more than one computer (optional)
 
 The default install is private to one PC (`localhost`). For access from other devices or several people, run it on a
-company server with Docker (see README → Server deployment). Then:
+company server with Docker (see OPERATIONS.md → Server deployment). Then:
 - Put it behind HTTPS (for example Caddy or nginx).
 - Point the extension at the `https://` address.
 - Drop exports into the server's `/data/inbox` folder.

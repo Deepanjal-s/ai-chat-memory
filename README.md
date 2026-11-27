@@ -81,7 +81,7 @@ Large exports: stop the app, then `npm run import -- "C:\path\to\export.zip"`. A
 1,500-character units keeps its old ones until `npm run embed -- --rechunk`.
 
 Server deployment (`docker compose up -d --build`: PostgreSQL 17 + pgvector), the browser extension, backups and
-day-to-day use: [GUIDE.md](GUIDE.md).
+day-to-day use: [GUIDE.md](GUIDE.md) and [OPERATIONS.md](OPERATIONS.md).
 
 ## How it's tested
 
