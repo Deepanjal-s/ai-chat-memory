@@ -40,3 +40,23 @@ describe('user-turn boost', () => {
     expect(userTurnBoost('where did I study?', 'user', 3)).toBe(3)
   })
 })
+
+describe('re-ranker settings', () => {
+  it('falls back to 30 candidates for a value that is not a number, and keeps at least 2', async () => {
+    const { parseTopN } = await import('../src/lib/config')
+    expect(parseTopN('oops')).toBe(30)
+    expect(parseTopN('')).toBe(30)
+    expect(parseTopN('1')).toBe(30)
+    expect(parseTopN('50')).toBe(50)
+    expect(parseTopN('12.7')).toBe(12)
+  })
+
+  it('turns the user boost off for negative, infinite or invalid values', async () => {
+    const { parseBoost } = await import('../src/lib/config')
+    expect(parseBoost('3')).toBe(3)
+    expect(parseBoost('-3')).toBe(0)
+    expect(parseBoost('Infinity')).toBe(0)
+    expect(parseBoost('x')).toBe(0)
+    expect(parseBoost(undefined)).toBe(0)
+  })
+})

@@ -49,11 +49,11 @@ export const config = {
     return env('RERANKER_MODEL', 'Xenova/ms-marco-MiniLM-L-6-v2')
   },
   get rerankTopN() {
-    return Math.max(2, Number(env('RERANK_TOP_N', '30')))
+    return parseTopN(env('RERANK_TOP_N', '30'))
   },
   /** Score bonus for the user's own messages when re-ranking (0 = off; 3 measured best on LongMemEval). */
   get rerankUserBoost() {
-    return Number(env('RERANK_USER_BOOST', '0')) || 0
+    return parseBoost(env('RERANK_USER_BOOST', '0'))
   },
   get voyageApiKey() {
     return env('VOYAGE_API_KEY')
@@ -103,4 +103,16 @@ export const config = {
   get exportReminderDays() {
     return Number(env('EXPORT_REMINDER_DAYS', '30'))
   },
+}
+
+/** RERANK_TOP_N: a whole number of at least 2; anything else (e.g. a typo) falls back to 30 rather than turning re-ranking off. */
+export function parseTopN(raw: string | undefined): number {
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 2 ? Math.floor(n) : 30
+}
+
+/** RERANK_USER_BOOST: a finite score bonus of 0 or more; anything else is off (0). */
+export function parseBoost(raw: string | undefined): number {
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : 0
 }

@@ -170,7 +170,10 @@ export async function search(
   keyword.forEach((r, i) => bump(r.id, i + 1, 'keyword'))
   semantic.forEach((c, i) => c.message_ids.forEach((id) => bump(id, i + 1, 'semantic')))
 
-  let ranked = [...fused.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, limit)
+  // The re-ranker sees its top N even when fewer results are asked for; the limit applies after it.
+  let ranked = [...fused.entries()]
+    .sort((a, b) => b[1].score - a[1].score)
+    .slice(0, reranker ? Math.max(limit, rerankTopN) : limit)
   let rerankError: string | undefined
   if (reranker && ranked.length > 1) {
     try {
@@ -189,6 +192,7 @@ export async function search(
       rerankError = (e as Error).message
     }
   }
+  ranked = ranked.slice(0, limit)
   const ids = ranked.map(([id]) => id)
   const details = ids.length
     ? await db.query<{
