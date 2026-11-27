@@ -94,6 +94,31 @@ export async function rankConversation(
   }
 }
 
+/** Settings that change what `rankConversation` returns; saved next to a rankings file so a resume can't mix runs. */
+export interface BenchSettings {
+  embed: boolean
+  rerank: boolean
+  rerankerModel: string | null
+  topN: number | null
+  userBoost: number | null
+  /** sha256 of the input conversations file. */
+  input: string
+}
+
+export function benchSettings(s: BenchSettings): BenchSettings & { version: 1 } {
+  return { version: 1, ...s }
+}
+
+/** Why rows saved with `saved` settings can't be reused under `current`, or null when they can. */
+export function resumeMismatch(saved: unknown, current: BenchSettings & { version: 1 }): string | null {
+  if (!saved || typeof saved !== 'object') return 'no saved settings for the existing rows (made by an older version?)'
+  const s = saved as Record<string, unknown>
+  const diffs = (Object.keys(current) as (keyof typeof current)[])
+    .filter((k) => s[k] !== current[k])
+    .map((k) => `${k} was ${JSON.stringify(s[k])}, now ${JSON.stringify(current[k])}`)
+  return diffs.length ? `settings differ (${diffs.join('; ')})` : null
+}
+
 /**
  * Takes ranked messages in order until a token budget is full (~4 characters per token, the same
  * estimate memory-recall-bench uses); a message that doesn't fit is skipped. Returns the ids taken.
