@@ -67,6 +67,7 @@ Copy `.env.example` to `.env.local` and set:
 | `EMBEDDING_PROVIDER` | `local` for on-device semantic search (free, nothing leaves the machine), `voyage` + `VOYAGE_API_KEY`, or `none` |
 | `RERANKER` | `local` turns on the cross-encoder (better recall, ~3 s per search); `none` by default |
 | `RERANK_TOP_N` / `RERANK_USER_BOOST` | how many hits to re-rank (default 30) / user-turn bonus (default 0; 3 was measured) |
+| `MEMORY_MAX_HITS` | Optional positive integer cap on ranked message hits in AI answers and document overviews (unset or invalid uses the default). Try `5` for small local models. [Precision-limited packing](https://github.com/Deepanjal-s/memory-recall-bench/blob/5410857e0ffb6b8ec7f18e75bc2a990fdcc6d0e0/results/README.md#precision-limited-packing-fewer-better-hits-answer-better-all-479-kaggle-gpu) |
 | `AI_PROVIDER` | `none` (default), `gemini` + `GEMINI_API_KEY`, or `anthropic` + `ANTHROPIC_API_KEY` |
 
 `local` embeddings and the re-ranker need the optional package `@huggingface/transformers`. The embedding dimension is

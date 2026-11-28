@@ -1,4 +1,5 @@
 import type { Db } from './db/client'
+import { config } from './config'
 import { normalizeEntityName } from './knowledge/types'
 import { search } from './search'
 
@@ -35,6 +36,14 @@ export interface MessageSource {
 }
 
 export type Source = (ItemSource | MessageSource) & { n: number }
+
+/** Retrieved sources are numbered with knowledge items first, followed by ranked message hits. */
+export function limitMemoryHits(sources: Source[]): Source[] {
+  const maxHits = config.memoryMaxHits
+  if (maxHits === undefined) return sources
+  const firstHit = sources.findIndex((source) => source.type === 'message')
+  return firstHit === -1 ? sources : sources.slice(0, firstHit + maxHits)
+}
 
 export interface RetrievalScope {
   query: string

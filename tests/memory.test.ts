@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import yazl from 'yazl'
 import type { Llm } from '../src/lib/ai/llm'
 import { ingestCapture, type CapturePayload } from '../src/lib/capture/ingest'
@@ -15,7 +15,7 @@ import { enqueueJob, runNextJob } from '../src/lib/jobs'
 import { heuristicExtract } from '../src/lib/knowledge/heuristic'
 import { processConversation } from '../src/lib/knowledge/process'
 import { verifyQuote } from '../src/lib/knowledge/types'
-import { answerQuestion, verifyCitations } from '../src/lib/qa'
+import { answerQuestion, renderSources, verifyCitations } from '../src/lib/qa'
 import { runBackup } from '../src/lib/backup'
 import { createExtensionToken, verifyExtensionToken, revokeExtensionToken } from '../src/lib/settings'
 import { conversation, t } from './fixtures/build-export'
@@ -27,6 +27,7 @@ beforeEach(async () => {
   db = await openDb({ embeddingDim: 8 })
 })
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await db.close()
   fs.rmSync(dir, { recursive: true, force: true })
 })
@@ -184,6 +185,30 @@ describe('knowledge processing', () => {
     expect(a.answer).not.toContain('[S99]')
     expect(a.entities.map((e) => e.name)).toContain('VK7SPORTS')
   })
+})
+
+it('caps the ranked messages and citations in the AI answer prompt', async () => {
+  await importConvs(projectConversations())
+  const prompts: string[] = []
+  const llm: Llm = {
+    provider: 'test',
+    model: 'test',
+    async json(request) {
+      prompts.push(request.user)
+      return { answer: 'See [S1] and [S2].', confidence: 'high', conflicts: [] } as never
+    },
+  }
+  const question = 'VK7SPORTS database match statistics'
+  vi.stubEnv('MEMORY_MAX_HITS', undefined)
+  const uncapped = await answerQuestion(db, question, llm)
+  expect(uncapped.sources.length).toBeGreaterThan(1)
+  expect(prompts[0]).toContain(renderSources(uncapped.sources))
+
+  vi.stubEnv('MEMORY_MAX_HITS', '1')
+  const capped = await answerQuestion(db, question, llm)
+  expect(capped.sources).toEqual(uncapped.sources.slice(0, 1))
+  expect(prompts[1]).toBe(`Question: ${question}\n\nSources:\n\n${renderSources(capped.sources)}`)
+  expect(capped.removedCitations).toBe(1)
 })
 
 describe('question answering without AI', () => {

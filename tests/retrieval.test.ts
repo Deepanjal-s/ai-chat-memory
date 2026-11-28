@@ -34,6 +34,13 @@ function score(conv: FixtureConversation, ranked: string[]) {
   return { any: hit.some(Boolean), all: hit.every(Boolean) }
 }
 
+it('counts only ranked hits that fit the token budget', () => {
+  const ranked = ['oversized', 'first', 'second', 'third']
+  const lengths = new Map([['oversized', 100], ['first', 4], ['second', 4], ['third', 4]])
+  expect([...packBudget(ranked, lengths, 3, 2)]).toEqual(['first', 'second'])
+  expect([...packBudget(ranked, lengths, 3)]).toEqual(['first', 'second', 'third'])
+})
+
 const rate = (xs: boolean[]) => xs.filter(Boolean).length / xs.length
 const pct = (x: number) => `${Math.round(x * 100)}%`
 

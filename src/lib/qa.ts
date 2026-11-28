@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { getLlm, type Llm } from './ai/llm'
 import type { Db } from './db/client'
 import { KIND_LABEL, STATUS_LABEL } from './knowledge/types'
-import { detectEntities, itemNumberMap, parseTimeWindow, retrieve, type Source } from './retrieval'
+import { detectEntities, itemNumberMap, limitMemoryHits, parseTimeWindow, retrieve, type Source } from './retrieval'
 
 export interface Answer {
   question: string
@@ -56,7 +56,8 @@ export async function answerQuestion(db: Db, question: string, llm: Llm | null =
   const q = question.trim().slice(0, 2000)
   const entities = await detectEntities(db, q)
   const { from } = parseTimeWindow(q)
-  const sources = await retrieve(db, { query: q, entityIds: entities.map((e) => e.id), from, maxItems: 45, maxMessages: 15 })
+  const retrieved = await retrieve(db, { query: q, entityIds: entities.map((e) => e.id), from, maxItems: 45, maxMessages: 15 })
+  const sources = llm ? limitMemoryHits(retrieved) : retrieved
   const base = {
     question: q,
     sources,

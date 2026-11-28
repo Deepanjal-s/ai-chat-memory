@@ -3,7 +3,7 @@ import type { Llm } from '../ai/llm'
 import type { Db } from '../db/client'
 import { KIND_LABEL, STATUS_LABEL } from '../knowledge/types'
 import { verifyCitations, renderSources } from '../qa'
-import { detectEntities, retrieve, type Source } from '../retrieval'
+import { detectEntities, limitMemoryHits, retrieve, type Source } from '../retrieval'
 import { DOC_TYPES, type Block, type DocModel, type DocRequest, type DocSource, type Run, type Section } from './model'
 
 type ItemSrc = Extract<Source, { type: 'item' }>
@@ -232,7 +232,7 @@ async function overview(
     }
     return blocks
   }
-  const subset = sources.slice(0, 120)
+  const subset = limitMemoryHits(sources.slice(0, 120))
   const res = await llm.json({
     purpose: 'document_overview',
     system:

@@ -123,7 +123,7 @@ export function resumeMismatch(saved: unknown, current: BenchSettings & { versio
  * Takes ranked messages in order until a token budget is full (~4 characters per token, the same
  * estimate memory-recall-bench uses); a message that doesn't fit is skipped. Returns the ids taken.
  */
-export function packBudget(ranked: string[], lengths: Map<string, number>, budgetTokens: number): Set<string> {
+export function packBudget(ranked: string[], lengths: Map<string, number>, budgetTokens: number, maxHits?: number): Set<string> {
   const taken = new Set<string>()
   let used = 0
   for (const id of ranked) {
@@ -131,6 +131,7 @@ export function packBudget(ranked: string[], lengths: Map<string, number>, budge
     if (used + cost > budgetTokens) continue
     taken.add(id)
     used += cost
+    if (taken.size === maxHits) break
   }
   return taken
 }

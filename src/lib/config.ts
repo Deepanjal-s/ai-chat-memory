@@ -51,6 +51,10 @@ export const config = {
   get rerankTopN() {
     return parseTopN(env('RERANK_TOP_N', '30'))
   },
+  get memoryMaxHits() {
+    const n = Number(env('MEMORY_MAX_HITS'))
+    return Number.isSafeInteger(n) && n >= 1 ? n : undefined
+  },
   /** Score bonus for the user's own messages when re-ranking (0 = off; 3 measured best on LongMemEval). */
   get rerankUserBoost() {
     return parseBoost(env('RERANK_USER_BOOST', '0'))

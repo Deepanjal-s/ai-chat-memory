@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { config } from '../src/lib/config'
 import { asksAssistant, capQuery, MAX_QUERY_CHARS, rerankIds, userTurnBoost, type Reranker } from '../src/lib/rerank'
 import { benchSettings, resumeMismatch } from '../src/lib/bench'
 
@@ -133,4 +134,20 @@ describe('bench resume settings', () => {
   it('refuses rows with no saved settings', () => {
     expect(resumeMismatch(null, benchSettings(base))).toMatch(/no saved settings/)
   })
+})
+describe('MEMORY_MAX_HITS', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(['1', '5'])('accepts %s', (value) => {
+    vi.stubEnv('MEMORY_MAX_HITS', value)
+    expect(config.memoryMaxHits).toBe(Number(value))
+  })
+
+  it.each([undefined, '', 'NaN', '-1', '0', '2.5', 'Infinity', '9007199254740992'])(
+    'uses the default for %s',
+    (value) => {
+      vi.stubEnv('MEMORY_MAX_HITS', value)
+      expect(config.memoryMaxHits).toBeUndefined()
+    },
+  )
 })

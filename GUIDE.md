@@ -75,6 +75,10 @@ To set it up:
 2. Restart: sign out of Windows and back in, or run `start-memory.cmd`. Existing conversations are re-processed
    automatically.
 
+| Environment setting | Effect |
+|---|---|
+| `MEMORY_MAX_HITS` | Optional positive integer cap on ranked message hits in AI answers and document overviews (unset or invalid uses the default). Try `5` for small local models. [Precision-limited packing](https://github.com/Deepanjal-s/memory-recall-bench/blob/5410857e0ffb6b8ec7f18e75bc2a990fdcc6d0e0/results/README.md#precision-limited-packing-fewer-better-hits-answer-better-all-479-kaggle-gpu) |
+
 **Use a paid account for real data:**
 - Google's **free** Gemini tier allows only a small number of requests per day. In testing it ran out after about 20
   conversations, and the rest waited until the next day.
