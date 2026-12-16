@@ -53,6 +53,59 @@ describe('extension page reader (simulated ChatGPT page)', () => {
     expect(a.text).not.toContain('Copy code')
   })
 
+  it('reads the late-2026 layout (data-conversation-role, writing blocks)', () => {
+    const html = `<!doctype html><html><head><title>Understand VK7SPORTS Backend - ChatGPT</title></head><body><main>
+      <div data-turn-key="t1">
+        <div data-conversation-role="user" data-chatgpt-search-message-ids="u-111-aaaa">
+          <div data-user-message-bubble="true"><div>Rewrite my weekly update</div></div>
+          <div data-thread-find-skip="true"><span>Edit</span></div>
+        </div>
+        <div data-conversation-role="assistant" data-chatgpt-search-message-ids="a-222-bbbb">
+          <div data-theme="dark"><div dir="auto" data-dil-message-id="df7b6f2f-3016-46f1-a64b-d217e78a1466">
+            <div data-client-defined-widget="writing_block"><div data-testid="chatgpt-writing-block" data-markdown-copy="rich-block">
+              <div data-thread-find-skip="true">Writing</div>
+              <div data-markdown-copy-content="true" dir="auto"><div contenteditable="true" role="textbox">
+                <p>Good afternoon, Ma'am.</p><ol><li>Finalise the database approach.</li></ol><p>Thank you.</p>
+              </div></div>
+            </div></div>
+            <button>Copy</button>
+          </div></div>
+        </div>
+      </div></main></body></html>`
+    const snap = extract(html)
+    expect(snap.messages).toHaveLength(2)
+    expect(snap.title).toBe('Understand VK7SPORTS Backend')
+    expect(snap.messages[0]).toMatchObject({ id: 'u-111-aaaa', role: 'user', text: 'Rewrite my weekly update' })
+    const a = snap.messages[1]
+    expect(a).toMatchObject({ id: 'a-222-bbbb', role: 'assistant' })
+    expect(a.text).toContain("Good afternoon, Ma'am.")
+    expect(a.text).toContain('- Finalise the database approach.')
+    expect(a.text).not.toContain('Writing')
+    expect(a.text).not.toContain('Copy')
+  })
+
+  it('reads messages whose role marker is only a hidden "You said:" label', () => {
+    const html = `<!doctype html><html><head><title>Chat - ChatGPT</title></head><body><main>
+      <section data-turn-key="t1">
+        <div><h5 data-conversation-role="user">You said:</h5>
+          <div data-user-message-bubble="true">How do I connect the backend to MongoDB?</div></div>
+        <div><h6 data-conversation-role="assistant">ChatGPT said:</h6>
+          <div data-dil-message-id="m-assist-0001"><p>Use the official driver.</p><button>Copy</button></div></div>
+      </section>
+      <section data-turn-key="t2">
+        <h5 data-conversation-role="user">You said:</h5><div>Thanks</div>
+        <h6 data-conversation-role="assistant">ChatGPT said:</h6><div><p>You are welcome.</p></div>
+      </section></main></body></html>`
+    const m = extract(html).messages
+    expect(m.map((x: any) => [x.role, x.text])).toEqual([
+      ['user', 'How do I connect the backend to MongoDB?'],
+      ['assistant', 'Use the official driver.'],
+      ['user', 'Thanks'],
+      ['assistant', 'You are welcome.'],
+    ])
+    expect(m[1].id).toBe('m-assist-0001')
+  })
+
   it('detects streaming replies and regeneration variants', () => {
     expect(extract(page({ streaming: true })).streaming).toBe(true)
     expect(extract(page({ variant: '2/3' })).messages[1].variant).toEqual({ index: 2, count: 3 })

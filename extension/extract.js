@@ -6,6 +6,7 @@
 ;(function () {
   const BLOCK = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'TABLE', 'TR', 'SECTION', 'ARTICLE', 'HR'])
   const ROLES = new Set(['user', 'assistant', 'tool', 'system'])
+  const SAID = /^\s*(you|chatgpt|the assistant|assistant)\s+said:?\s*$/i
 
   function conversationIdFromPath(pathname) {
     const m = String(pathname || '').match(/\/c\/([A-Za-z0-9-]{8,100})(?:[/?#]|$)/)
@@ -61,21 +62,92 @@
     return s && s.toLowerCase() !== 'chatgpt' ? s : null
   }
 
+  /** Maps a role attribute value from either page layout to user / assistant / tool / system. */
+  function normRole(v, el) {
+    const r = String(v || '').toLowerCase()
+    if (ROLES.has(r)) return r
+    if (/user|human/.test(r)) return 'user'
+    if (/assistant|agent|model|bot|ai/.test(r)) return 'assistant'
+    if (/tool/.test(r)) return 'tool'
+    if (/system/.test(r)) return 'system'
+    if (el && (el.hasAttribute('data-user-message-bubble') || el.querySelector('[data-user-message-bubble]'))) return 'user'
+    return null
+  }
+
+  /** Copy of the element without UI chrome (buttons, labels marked to be skipped by ChatGPT's own find). */
+  function contentClone(el) {
+    const c = el.cloneNode(true)
+    for (const x of c.querySelectorAll('[data-thread-find-skip], [role="toolbar"], [contenteditable] [data-placeholder]')) x.remove()
+    // Hidden accessibility labels such as "You said:" / "ChatGPT said:".
+    for (const x of c.querySelectorAll('h1, h2, h3, h4, h5, h6, span, div')) {
+      if (x.children.length === 0 && SAID.test(x.textContent || '')) x.remove()
+    }
+    return c
+  }
+
+  function messageIdOf(el) {
+    const own = el.getAttribute('data-message-id') || el.getAttribute('data-chatgpt-selection-message-id') || el.getAttribute('data-dil-message-id')
+    if (own) return own
+    const list = el.getAttribute('data-chatgpt-search-message-ids')
+    if (list) {
+      const first = list.split(/[\s,]+/).find((x) => /^[A-Za-z0-9-]{8,}$/.test(x))
+      if (first) return first
+    }
+    const inner = el.querySelector('[data-message-id], [data-chatgpt-selection-message-id], [data-dil-message-id]')
+    if (inner) return inner.getAttribute('data-message-id') || inner.getAttribute('data-chatgpt-selection-message-id') || inner.getAttribute('data-dil-message-id')
+    return null
+  }
+
+  /**
+   * The role marker may sit on a small label next to the message rather than around it. Climb to the largest
+   * ancestor that still contains this one marker only: that is the whole message.
+   */
+  function containerOf(el, attr, doc) {
+    let c = el
+    while (c.parentElement && c.parentElement !== doc.body && c.parentElement.tagName !== 'MAIN') {
+      if (c.parentElement.querySelectorAll('[' + attr + ']').length > 1) break
+      c = c.parentElement
+    }
+    return c
+  }
+
   function extractConversation(doc, loc) {
     const conversationId = conversationIdFromPath(loc.pathname)
     if (!conversationId) return null
     const messages = []
-    for (const el of doc.querySelectorAll('[data-message-author-role]')) {
+    // Layout up to late 2026 used data-message-author-role; the current one uses data-conversation-role.
+    const legacy = doc.querySelectorAll('[data-message-author-role]').length > 0
+    const attr = legacy ? 'data-message-author-role' : 'data-conversation-role'
+    for (const el of doc.querySelectorAll('[' + attr + ']')) {
       // Skip elements nested inside another message element (avoid double counting).
-      if (el.parentElement && el.parentElement.closest('[data-message-author-role]')) continue
-      const role = el.getAttribute('data-message-author-role')
-      if (!ROLES.has(role)) continue
-      const content = el.querySelector('.markdown') || el.querySelector('.whitespace-pre-wrap') || el
-      const text = textOf(content)
+      if (el.parentElement && el.parentElement.closest('[' + attr + ']')) continue
+      const role = normRole(el.getAttribute(attr), el)
+      if (!role) continue
+      let text
+      if (legacy) {
+        const content = el.querySelector('.markdown') || el.querySelector('.whitespace-pre-wrap') || el
+        text = textOf(content)
+      } else {
+        const box = containerOf(el, attr, doc)
+        const content = (role === 'user' && box.querySelector('[data-user-message-bubble]')) || box
+        text = textOf(contentClone(content)).replace(/^\s*(you|chatgpt)\s+said:\s*/i, '').trim()
+        if (!text) {
+          // Label and message are siblings: take what follows the label up to the next role marker.
+          const parts = []
+          for (let n = box.nextElementSibling; n; n = n.nextElementSibling) {
+            if (n.hasAttribute(attr) || n.querySelector('[' + attr + ']')) break
+            parts.push(textOf(contentClone(n)))
+          }
+          text = parts.join('\n\n').trim()
+        }
+        if (!text) continue
+        messages.push({ id: messageIdOf(el) || messageIdOf(box), role, text, model: el.getAttribute('data-message-model-slug') || null, variant: variantOf(box.closest('[data-turn-key]') || box) })
+        continue
+      }
       if (!text) continue
-      const turn = el.closest('[data-testid^="conversation-turn"]') || el.closest('article') || el.parentElement
+      const turn = el.closest('[data-testid^="conversation-turn"]') || el.closest('[data-turn-key]') || el.closest('article') || el.parentElement
       messages.push({
-        id: el.getAttribute('data-message-id') || null,
+        id: messageIdOf(el),
         role,
         text,
         model: el.getAttribute('data-message-model-slug') || null,
@@ -88,5 +160,5 @@
     return { conversationId, title: title || null, url: loc.href, messages, streaming }
   }
 
-  globalThis.AIMExtract = { extractConversation, conversationIdFromPath, textOf, variantOf }
+  globalThis.AIMExtract = { extractConversation, normRole, conversationIdFromPath, textOf, variantOf }
 })()
