@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { ItemList } from '@/components/ItemList'
 import { Card, PageHeader } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
@@ -17,6 +18,7 @@ const TABS = [
 ]
 
 export default async function KnowledgePage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const requested = one((await searchParams).tab)
   const tab = TABS.find((t) => t.key === requested) ?? TABS[0]
   const items = await listItems(await getDb(), { kind: tab.kind, status: tab.status || undefined, limit: 300 })

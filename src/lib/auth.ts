@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { config } from './config'
 
 export const SESSION_COOKIE = 'aim_session'
@@ -42,6 +43,14 @@ export function verifySessionToken(token: string | undefined, now = Date.now()):
 /** For server components and pages. */
 export async function isAuthenticated(): Promise<boolean> {
   return verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value)
+}
+
+/**
+ * First line of every page under (app). The layout check is not enough: Next.js skips a layout the browser says it
+ * already has, so a crafted request could get the page without it.
+ */
+export async function requirePageLogin(): Promise<void> {
+  if (!(await isAuthenticated())) redirect('/login')
 }
 
 /**

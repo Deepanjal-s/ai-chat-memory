@@ -1,3 +1,4 @@
+import { requirePageLogin } from '@/lib/auth'
 import { ActionButton, CaptureToggle, TokenCreator } from '@/components/Actions'
 import { Badge, Card, CardHeader, PageHeader } from '@/components/ui'
 import { aiDescription } from '@/lib/ai/llm'
@@ -7,6 +8,7 @@ import { fmtDateTime } from '@/lib/format'
 import { captureStatus } from '@/lib/status'
 
 export default async function SettingsPage() {
+  await requirePageLogin()
   const capture = await captureStatus(await getDb())
   const ai = aiDescription()
   return (

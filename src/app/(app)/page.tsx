@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { ButtonLink, Card, CardHeader, EmptyState, PageHeader, Stat, StatusBadge, inputClass, buttonClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
@@ -10,6 +11,7 @@ import { config } from '@/lib/config'
 import { dashboardStats, exportFreshness, listBatches, listConversations } from '@/lib/queries'
 
 export default async function DashboardPage() {
+  await requirePageLogin()
   const db = await getDb()
   const [stats, batches, recent, fresh, knowledge] = await Promise.all([
     dashboardStats(db),

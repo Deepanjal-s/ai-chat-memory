@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
 import { fmtDate, fmtNum } from '@/lib/format'
@@ -9,6 +10,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 const KINDS = ['project', 'organization', 'person', 'product', 'technology', 'topic']
 
 export default async function ProjectsPage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const sp = await searchParams
   const q = one(sp.q).trim()
   const kind = KINDS.includes(one(sp.kind)) ? one(sp.kind) : ''

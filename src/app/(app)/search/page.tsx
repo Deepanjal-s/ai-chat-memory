@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { Snippet } from '@/components/Snippet'
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
@@ -9,6 +10,7 @@ type SP = Promise<Record<string, string | string[] | undefined>>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? ''
 
 export default async function SearchPage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const sp = await searchParams
   const q = one(sp.q).trim()
   const from = one(sp.from)

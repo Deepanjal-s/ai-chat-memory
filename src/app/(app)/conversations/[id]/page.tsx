@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { requirePageLogin } from '@/lib/auth'
 import { Markdown } from '@/components/Markdown'
 import { Badge, Card, PageHeader, buttonClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
@@ -12,6 +13,7 @@ import { CardHeader } from '@/components/ui'
 type SP = Promise<Record<string, string | string[] | undefined>>
 
 export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  await requirePageLogin()
   const id = Number((await params).id)
   const showHidden = (await searchParams).hidden === '1'
   if (!Number.isInteger(id)) notFound()
