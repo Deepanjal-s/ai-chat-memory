@@ -60,7 +60,12 @@ function getState(): Promise<State> {
   const key = `${config.tracing} ${config.otlpEndpoint}`
   if (!g.__aimTrace || g.__aimTraceKey !== key) {
     g.__aimTraceKey = key
-    g.__aimTrace = createState(key)
+    const state = createState(key)
+    g.__aimTrace = state
+    // Try again next time if the SDK could not be loaded.
+    state.catch(() => {
+      if (g.__aimTrace === state) g.__aimTrace = undefined
+    })
   }
   return g.__aimTrace
 }
@@ -190,8 +195,12 @@ export function traceUsage(u: { input?: number | null; output?: number | null; r
 
 export async function recentTraces(): Promise<{ traces: RecallTrace[]; lastExport: State['lastExport'] }> {
   if (config.tracing === 'none') return { traces: [], lastExport: null }
-  const { traces, lastExport } = await getState()
-  return { traces: [...traces], lastExport }
+  try {
+    const { traces, lastExport } = await getState()
+    return { traces: [...traces], lastExport }
+  } catch {
+    return { traces: [], lastExport: null }
+  }
 }
 
 /** Sends spans still waiting for the next batch. */

@@ -9,7 +9,7 @@ Part A is for whoever installs it (you or IT). Part B is for the director, day t
 ### What you need
 
 - The director's **Windows PC** (the app runs on that PC; nothing is hosted on the internet).
-- **Node.js 22 or newer**: install the "LTS" version from https://nodejs.org (all defaults).
+- **Node.js 22.15 or newer**: install the "LTS" version from https://nodejs.org (all defaults).
 - **Chrome or Edge**, only if you want live capture.
 - Optional, for AI answers: a **Google Gemini API key** with **billing enabled**, or an **Anthropic API key with
   credit**.

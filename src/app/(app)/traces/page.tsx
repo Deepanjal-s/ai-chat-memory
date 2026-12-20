@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Attributes } from '@opentelemetry/api'
+import { requirePageLogin } from '@/lib/auth'
 import { Badge, Card, EmptyState, PageHeader } from '@/components/ui'
 import { config } from '@/lib/config'
 import { fmtDateTime, fmtNum } from '@/lib/format'
@@ -152,6 +153,7 @@ function TraceCard({ t }: { t: RecallTrace }) {
 }
 
 export default async function TracesPage() {
+  await requirePageLogin()
   const mode = config.tracing
   const { traces, lastExport } = await recentTraces()
   return (
