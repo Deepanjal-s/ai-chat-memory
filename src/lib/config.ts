@@ -91,6 +91,25 @@ export const config = {
   get geminiApiKey() {
     return env('GEMINI_API_KEY')
   },
+  /** local = keep recent recall traces in memory for the Traces page; otlp = also send them to a collector (src/lib/trace.ts). */
+  get tracing(): 'none' | 'local' | 'otlp' {
+    const v = env('TRACING', 'none')
+    return v === 'local' || v === 'otlp' ? v : 'none'
+  },
+  /** Where TRACING=otlp sends spans. The exporter reads these same standard variables itself. */
+  get otlpEndpoint() {
+    return env('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT', env('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://localhost:4318'))
+  },
+  /** The exporter falls back to localhost when the address is not a URL, so an invalid one must be caught here. */
+  get otlpEndpointValid() {
+    return /^https?:\/\//i.test(this.otlpEndpoint) && URL.canParse(this.otlpEndpoint)
+  },
+  /** USD per million tokens, for the cost shown in traces. Both must be set; prices change, so there is no default. */
+  get aiPrice(): { input: number; output: number } | null {
+    const input = Number(env('AI_PRICE_INPUT', 'unset'))
+    const output = Number(env('AI_PRICE_OUTPUT', 'unset'))
+    return input >= 0 && output >= 0 && Number.isFinite(input + output) ? { input, output } : null
+  },
   get backupDir() {
     return path.resolve(env('BACKUP_DIR', path.join(this.dataDir, 'backups')))
   },

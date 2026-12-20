@@ -4,6 +4,7 @@ import { getLlm } from '../ai/llm'
 import { config } from '../config'
 import type { Db } from '../db/client'
 import { errorMessage } from '../logger'
+import { recall } from '../trace'
 import { buildDocument } from './build'
 import { DocRequestSchema } from './model'
 import { renderDocx, renderMarkdown, renderPdf } from './render'
@@ -16,7 +17,7 @@ export async function generateDocument(db: Db, documentId: number): Promise<void
   await db.query(`UPDATE documents SET status = 'generating', error = NULL WHERE id = $1`, [documentId])
   try {
     const llm = getLlm(db)
-    const model = await buildDocument(db, req, llm)
+    const model = await recall('recall.document', {}, () => buildDocument(db, req, llm))
     const dir = path.join(config.documentsDir, String(documentId))
     fs.mkdirSync(dir, { recursive: true })
     const files: Record<string, string> = {}

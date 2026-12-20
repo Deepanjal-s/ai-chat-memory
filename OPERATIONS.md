@@ -28,6 +28,12 @@ For company-wide use, the extension can be force-installed through browser polic
 On a server, exports are dropped into the `/data/inbox` volume rather than a Downloads folder. Back up PostgreSQL with
 `pg_dump` and the `appdata` volume (original exports, documents) with your usual tooling.
 
+## Finding out why a search or answer was slow or wrong
+
+Set `TRACING=local`, restart, repeat the search or question, then open Status → **Recall traces**. Each entry shows the
+time per step and the messages found. Traces are kept in memory only (the last 50) and are gone after a restart. To keep
+them, use `TRACING=otlp` with an OpenTelemetry collector; they are sent in batches about every 5 seconds.
+
 ## Backups and recovery
 
 - **Embedded database:** a snapshot is taken automatically every 24 hours into `BACKUP_DIR` (default

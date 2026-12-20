@@ -50,7 +50,7 @@ flowchart LR
 
 ## Quickstart (one PC, no Docker)
 
-Requires Node.js 22+. The database is embedded (PGlite, a full PostgreSQL).
+Requires Node.js 22.15+. The database is embedded (PGlite, a full PostgreSQL).
 
 ```bash
 npm install
@@ -68,6 +68,7 @@ Copy `.env.example` to `.env.local` and set:
 | `RERANKER` | `local` turns on the cross-encoder (better recall, ~3 s per search); `none` by default |
 | `RERANK_TOP_N` / `RERANK_USER_BOOST` | how many hits to re-rank (default 30) / user-turn bonus (default 0; 3 was measured) |
 | `MEMORY_MAX_HITS` | Optional positive integer cap on ranked message hits in AI answers and document overviews (unset or invalid uses the default). Try `5` for small local models. [Precision-limited packing](https://github.com/Deepanjal-s/memory-recall-bench/blob/5410857e0ffb6b8ec7f18e75bc2a990fdcc6d0e0/results/README.md#precision-limited-packing-fewer-better-hits-answer-better-all-479-kaggle-gpu) |
+| `TRACING` | `local` shows how each answer was found on the Traces page, `otlp` also sends it to an OpenTelemetry collector; `none` by default |
 | `AI_PROVIDER` | `none` (default), `gemini` + `GEMINI_API_KEY`, or `anthropic` + `ANTHROPIC_API_KEY` |
 
 `local` embeddings and the re-ranker need the optional package `@huggingface/transformers`. The embedding dimension is
@@ -84,9 +85,22 @@ Large exports: stop the app, then `npm run import -- "C:\path\to\export.zip"`. A
 Server deployment (`docker compose up -d --build`: PostgreSQL 17 + pgvector), the browser extension, backups and
 day-to-day use: [GUIDE.md](GUIDE.md) and [OPERATIONS.md](OPERATIONS.md).
 
+## Tracing a recall
+
+With `TRACING=local`, the Traces page (linked from Status) shows every search, question and document step by step: how
+long each step took, which messages were found with what score, which sources the answer was given and cited, and the
+tokens the AI call used. `TRACING=otlp` also sends the same OpenTelemetry spans to any OTLP/HTTP collector.
+
+![Recall traces page with the steps of one question and the messages it found](docs/recall-traces.png)
+
+Traces hold ids, scores, counts, timings and model names, never a question, message, title or error text; a test checks
+what reaches the collector. Cost appears only if you set `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`, and is an upper bound because it ignores
+discounts for cached input. The screenshot uses the
+invented data from `scripts/make-demo-export.ts` with keyword search and no AI.
+
 ## How it's tested
 
-CI runs `npm run typecheck` and `npm test` (90 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
+CI runs `npm run typecheck` and `npm test` (112 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
 LongMemEval slice (6 per question type, with distractor sessions) through the real import and search, and fails if
 recall at 4,000 tokens drops more than one question below the recorded level or stops beating recency (32/36 any, 28/36 all evidence;
 newest-first gets 13/36 and 6/36). Full-size runs: `npx tsx scripts/bench-rankings.ts` (add `--rerank` / `--embed`)
@@ -96,7 +110,7 @@ fed to memory-recall-bench.
 
 scrypt password hash, signed HttpOnly session cookie, login throttling, CSRF checks and strict headers; extension
 tokens stored as SHA-256 hashes; an audit log; logs never contain message text; every call to an outside AI provider
-is recorded and shown on the Status page.
+is recorded and shown on the Status page. Traces are off by default and contain no text.
 
 ## Known limitations
 
@@ -104,5 +118,6 @@ is recorded and shown on the Status page.
   official exports. The extension fills the gaps between exports.
 - The extension has been tested only against a simulated ChatGPT page and depends on its layout.
 - AI mode was tested live with Gemini on sample data only. The Claude provider has been tested only against a simulated model.
+- Token counts in traces have been tested only against simulated AI responses, and only the Gemini ones.
 - Retrieval numbers come from LongMemEval, where 94% of evidence messages are the user's own turns. Check them on your
   own history.
