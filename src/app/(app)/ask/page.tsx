@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { AskBox } from '@/components/AskBox'
 import { Card, CardHeader, PageHeader } from '@/components/ui'
 import { aiDescription } from '@/lib/ai/llm'
@@ -9,6 +10,7 @@ import type { Answer } from '@/lib/qa'
 type SP = Promise<Record<string, string | string[] | undefined>>
 
 export default async function AskPage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const db = await getDb()
   const sp = await searchParams
   const id = Number(sp.id)

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { requirePageLogin } from '@/lib/auth'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { RetryButton } from '@/components/RetryButton'
 import { Badge, Card, CardHeader, PageHeader, Stat, StatusBadge } from '@/components/ui'
@@ -8,6 +9,7 @@ import { fmtBytes, fmtDateTime, fmtNum } from '@/lib/format'
 import { getBatch } from '@/lib/queries'
 
 export default async function ImportDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePageLogin()
   const id = Number((await params).id)
   if (!Number.isInteger(id)) notFound()
   const found = await getBatch(await getDb(), id)

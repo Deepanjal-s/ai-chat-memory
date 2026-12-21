@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { requirePageLogin } from '@/lib/auth'
 import { ItemList } from '@/components/ItemList'
 import { Badge, ButtonLink, Card, CardHeader, PageHeader, Stat } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
@@ -7,6 +8,7 @@ import { fmtDate, fmtNum } from '@/lib/format'
 import { getEntity, type ItemView } from '@/lib/knowledge/queries'
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePageLogin()
   const id = Number((await params).id)
   if (!Number.isInteger(id)) notFound()
   const data = await getEntity(await getDb(), id)

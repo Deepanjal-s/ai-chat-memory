@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
 import { fmtDate, fmtNum } from '@/lib/format'
@@ -9,6 +10,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 const PAGE_SIZE = 50
 
 export default async function ConversationsPage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const sp = await searchParams
   const q = one(sp.q).trim()
   const sort = (['updated', 'created', 'title'].includes(one(sp.sort)) ? one(sp.sort) : 'updated') as 'updated' | 'created' | 'title'

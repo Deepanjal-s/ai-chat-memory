@@ -19,11 +19,12 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Sign-in is not configured. Set APP_PASSWORD_HASH and SESSION_SECRET.' }, { status: 503 })
   }
   const ip = await clientIp()
+  const body = (await request.json().catch(() => null)) as { password?: unknown } | null
+  // No await between this check and recordLoginFailure, or requests sent together would all pass it.
   if (loginBlocked(ip)) {
     return Response.json({ error: 'Too many failed attempts. Try again in 15 minutes.' }, { status: 429 })
   }
-  const body = (await request.json().catch(() => ({}))) as { password?: unknown }
-  const password = typeof body.password === 'string' ? body.password : ''
+  const password = typeof body?.password === 'string' ? body.password : ''
   if (!password || !verifyPassword(password, config.passwordHash)) {
     recordLoginFailure(ip)
     await audit('login_failed', null, ip)

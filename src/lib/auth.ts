@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { config } from './config'
 
 export const SESSION_COOKIE = 'aim_session'
@@ -45,6 +46,14 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 /**
+ * First line of every page under (app). The layout check is not enough: Next.js skips a layout the browser says it
+ * already has, so a crafted request could get the page without it.
+ */
+export async function requirePageLogin(): Promise<void> {
+  if (!(await isAuthenticated())) redirect('/login')
+}
+
+/**
  * For route handlers. Returns an error response when the request must be refused, otherwise null.
  * State-changing requests must also come from this site (Origin check) to block cross-site request forgery.
  */
@@ -71,9 +80,10 @@ export function isHttps(request: Request): boolean {
   return request.headers.get('x-forwarded-proto') === 'https' || new URL(request.url).protocol === 'https:'
 }
 
+/** The last address is the one our own proxy added. Earlier ones come from the visitor and can be made up. */
 export async function clientIp(): Promise<string> {
   const h = await headers()
-  return h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'local'
+  return h.get('x-forwarded-for')?.split(',').at(-1)?.trim() || h.get('x-real-ip') || 'local'
 }
 
 // ---- Login throttling -------------------------------------------------------------
@@ -89,8 +99,9 @@ export function loginBlocked(ip: string, now = Date.now()): boolean {
 }
 
 export function recordLoginFailure(ip: string, now = Date.now()): void {
+  for (const [key, old] of attempts) if (now - old.first > WINDOW_MS) attempts.delete(key)
   const a = attempts.get(ip)
-  if (!a || now - a.first > WINDOW_MS) attempts.set(ip, { count: 1, first: now })
+  if (!a) attempts.set(ip, { count: 1, first: now })
   else a.count++
 }
 

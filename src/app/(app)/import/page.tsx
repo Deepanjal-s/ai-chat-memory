@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { UploadForm } from '@/components/UploadForm'
 import { Card, CardHeader, PageHeader, StatusBadge } from '@/components/ui'
@@ -11,6 +12,7 @@ import { Badge } from '@/components/ui'
 const ORIGIN_LABEL: Record<string, string> = { upload: 'Uploaded', cli: 'Command line', watch: 'Auto · Downloads' }
 
 export default async function ImportPage() {
+  await requirePageLogin()
   const db = await getDb()
   const [batches, watched] = await Promise.all([listBatches(db), recentWatchedFiles(db)])
   const watch = watcherStatus()

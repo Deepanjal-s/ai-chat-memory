@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requirePageLogin } from '@/lib/auth'
 import { ActionButton } from '@/components/Actions'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { Badge, Card, CardHeader, PageHeader, Stat } from '@/components/ui'
@@ -18,6 +19,7 @@ const JOB_LABEL: Record<string, string> = {
 }
 
 export default async function StatusPage() {
+  await requirePageLogin()
   const db = await getDb()
   const [s, fresh] = await Promise.all([systemStatus(db), exportFreshness(db, config.exportReminderDays)])
   const watch = watcherStatus()

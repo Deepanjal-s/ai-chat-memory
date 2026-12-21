@@ -1,3 +1,4 @@
+import { requirePageLogin } from '@/lib/auth'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { DocumentForm } from '@/components/DocumentForm'
 import { Badge, Card, CardHeader, PageHeader } from '@/components/ui'
@@ -10,6 +11,7 @@ import { listEntities } from '@/lib/knowledge/queries'
 type SP = Promise<Record<string, string | string[] | undefined>>
 
 export default async function DocumentsPage({ searchParams }: { searchParams: SP }) {
+  await requirePageLogin()
   const db = await getDb()
   const entity = Number((await searchParams).entity)
   const [entities, docs] = await Promise.all([
