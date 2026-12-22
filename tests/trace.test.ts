@@ -106,6 +106,20 @@ describe('recall tracing', () => {
     expect(root.attributes['recall.hit.rank_before_rerank']).toEqual([2, 1])
   })
 
+  it('lists steps in the order they started when the clock cannot tell them apart', async () => {
+    vi.stubEnv('TRACING', 'local')
+    const reranker = { name: 'toy', model: 'toy-reranker', score: async (_q: string, texts: string[]) => texts.map((_, i) => i) }
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] })
+    try {
+      await search(db, { q: 'zebrafish database' }, null, reranker)
+    } finally {
+      vi.useRealTimers()
+    }
+    const { traces } = await recentTraces()
+    expect(traces[0].spans.map((s) => s.offsetMs)).toEqual([0, 0, 0, 0, 0])
+    expect(traces[0].spans.map((s) => s.name)).toEqual(['recall.search', 'search.keyword', 'search.rerank', 'search.snippets', 'search.titles'])
+  })
+
   it('puts retrieval and citations of one question in one trace', async () => {
     vi.stubEnv('TRACING', 'local')
     const answer = await answerQuestion(db, QUESTION, fakeLlm('PostgreSQL [S1]. Also this [S99].'))
