@@ -104,8 +104,13 @@ const ms = ([s, n]: readonly [number, number]) => s * 1000 + n / 1e6
 
 function memoryProcessor(state: State): SpanProcessor {
   const open = new Map<string, ReadableSpan[]>()
+  // Start times can tie, so remember the real order. Weak, so spans that never end are not kept.
+  const startOrder = new WeakMap<ReadableSpan, number>()
+  let started = 0
   return {
-    onStart() {},
+    onStart(span) {
+      startOrder.set(span, started++)
+    },
     onEnd(span) {
       const { traceId } = span.spanContext()
       const spans = open.get(traceId) ?? []
@@ -124,6 +129,7 @@ function memoryProcessor(state: State): SpanProcessor {
         durationMs: ms(span.duration),
         error: span.status.code === SpanStatusCode.ERROR,
         spans: spans
+          .sort((a, b) => (startOrder.get(a) ?? 0) - (startOrder.get(b) ?? 0))
           .map((s) => ({
             id: s.spanContext().spanId,
             parentId: s.parentSpanContext?.spanId ?? null,
@@ -132,9 +138,7 @@ function memoryProcessor(state: State): SpanProcessor {
             durationMs: ms(s.duration),
             attributes: s.attributes,
             error: s.status.code === SpanStatusCode.ERROR,
-          }))
-          // A parent can share its start time with its first child, and it always ends last.
-          .sort((a, b) => a.offsetMs - b.offsetMs || b.durationMs - a.durationMs),
+          })),
       })
       state.traces.length = Math.min(state.traces.length, MAX_TRACES)
     },
