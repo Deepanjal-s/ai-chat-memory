@@ -3,6 +3,7 @@ import { record } from './ai/llm'
 import { bm25Scores } from './bm25'
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from './indexing/embeddings'
 import { config } from './config'
+import { MAX_TRACED_HITS, recall, step, type SpanHandle } from './trace'
 import { getReranker, rerankIds, userTurnBoost, type Reranker } from './rerank'
 
 export interface SearchParams {
@@ -115,6 +116,19 @@ export async function search(
   reranker: Reranker | null = safeReranker(),
   rerankTopN = config.rerankTopN,
 ): Promise<SearchResult> {
+  return recall('recall.search', { 'recall.query_chars': params.q.trim().length }, (span) =>
+    runSearch(db, params, provider, reranker, rerankTopN, span),
+  )
+}
+
+async function runSearch(
+  db: Db,
+  params: SearchParams,
+  provider: EmbeddingProvider | null,
+  reranker: Reranker | null,
+  rerankTopN: number,
+  span: SpanHandle,
+): Promise<SearchResult> {
   const q = params.q.trim()
   const limit = Math.min(params.limit ?? 50, 200)
   if (!q) return { hits: [], conversations: [], semanticEnabled: !!provider }
@@ -135,24 +149,36 @@ export async function search(
 
   // A query with exclusions ("-term") must not be loosened to OR, or excluded terms would match.
   const strict = /(^|\s)-\S/.test(q)
-  const keyword = await keywordSearch(db, q, where, filterParams, strict)
+  const keyword = await step('search.keyword', {}, async (s) => {
+    const found = await keywordSearch(db, q, where, filterParams, strict)
+    s.set({ 'recall.found': found.length })
+    return found
+  })
 
   let semantic: { message_ids: number[] }[] = []
   let semanticError: string | undefined
   if (provider) {
     try {
-      const [vec] = await provider.embed([q], 'query')
+      const [vec] = await step(
+        'search.embed_query',
+        { 'gen_ai.provider.name': provider.name, 'gen_ai.request.model': provider.model },
+        () => provider.embed([q], 'query'),
+      )
       if (provider.external) {
         await record(db, { provider: provider.name, model: provider.model, purpose: 'search_query_embedding', chars: q.length, ok: true })
       }
-      semantic = await db.query<{ message_ids: number[] }>(
-        `SELECT ch.message_ids FROM chunks ch
-          WHERE ch.embedding IS NOT NULL
-            AND EXISTS (SELECT 1 FROM messages m WHERE m.id = ANY(ch.message_ids) ${where})
-          ORDER BY ch.embedding <=> $1::vector
-          LIMIT 50`,
-        [toVectorLiteral(vec), ...filterParams],
-      )
+      semantic = await step('search.vector', {}, async (s) => {
+        const found = await db.query<{ message_ids: number[] }>(
+          `SELECT ch.message_ids FROM chunks ch
+            WHERE ch.embedding IS NOT NULL
+              AND EXISTS (SELECT 1 FROM messages m WHERE m.id = ANY(ch.message_ids) ${where})
+            ORDER BY ch.embedding <=> $1::vector
+            LIMIT 50`,
+          [toVectorLiteral(vec), ...filterParams],
+        )
+        s.set({ 'recall.found': found.length })
+        return found
+      })
     } catch (e) {
       semanticError = (e as Error).message
     }
@@ -174,18 +200,20 @@ export async function search(
   let ranked = [...fused.entries()]
     .sort((a, b) => b[1].score - a[1].score)
     .slice(0, reranker ? Math.max(limit, rerankTopN) : limit)
+  const fusedRank = new Map(ranked.map(([id], i) => [id, i + 1]))
   let rerankError: string | undefined
   if (reranker && ranked.length > 1) {
     try {
       const roles = new Map<number, string | null>()
-      const order = await rerankIds(reranker, q, ranked.map(([id]) => id), async (head) => {
+      const reranked = { 'gen_ai.request.model': reranker.model, 'recall.reranked': Math.min(rerankTopN, ranked.length) }
+      const order = await step('search.rerank', reranked, () => rerankIds(reranker, q, ranked.map(([id]) => id), async (head) => {
         const rows = await db.query<{ id: number; role: string | null; text: string }>(
           'SELECT id, role, left(content_text, 2000) AS text FROM messages WHERE id = ANY($1::int[])',
           [head],
         )
         rows.forEach((r) => roles.set(r.id, r.role))
         return new Map(rows.map((r) => [r.id, r.text]))
-      }, rerankTopN, (id) => userTurnBoost(q, roles.get(id) ?? null, config.rerankUserBoost))
+      }, rerankTopN, (id) => userTurnBoost(q, roles.get(id) ?? null, config.rerankUserBoost)))
       const entry = new Map(ranked)
       ranked = order.map((id) => [id, entry.get(id)!] as [number, (typeof ranked)[number][1]])
     } catch (e) {
@@ -195,7 +223,7 @@ export async function search(
   ranked = ranked.slice(0, limit)
   const ids = ranked.map(([id]) => id)
   const details = ids.length
-    ? await db.query<{
+    ? await step('search.snippets', {}, () => db.query<{
         id: number
         conversation_id: number
         title: string
@@ -213,17 +241,27 @@ export async function search(
            FROM messages m JOIN conversations c ON c.id = m.conversation_id
           WHERE m.id = ANY($1::int[])`,
         [ids, q],
-      )
+      ))
     : []
   const byId = new Map(details.map((d) => [d.id, d]))
 
-  const conversations = await db.query<{ id: number; title: string; updated_at: Date | string | null; message_count: number }>(
+  const conversations = await step('search.titles', {}, () => db.query<{ id: number; title: string; updated_at: Date | string | null; message_count: number }>(
     `SELECT id, title, updated_at, message_count FROM conversations
       WHERE title_tsv @@ replace(websearch_to_tsquery('english', $1)::text, ' & ', ' | ')::tsquery
       ORDER BY ts_rank_cd(title_tsv, websearch_to_tsquery('english', $1)) DESC, updated_at DESC NULLS LAST
       LIMIT 8`,
     [q],
-  ).catch(() => [])
+  )).catch(() => [])
+
+  const listed = ranked.filter(([id]) => byId.has(id)).slice(0, MAX_TRACED_HITS)
+  span.set({
+    'recall.found': ranked.length,
+    'recall.hit.message_ids': listed.map(([id]) => id),
+    'recall.hit.conversation_ids': listed.map(([id]) => byId.get(id)!.conversation_id),
+    'recall.hit.scores': listed.map(([, f]) => Number(f.score.toFixed(5))),
+    'recall.hit.matched_by': listed.map(([, f]) => [...f.matchedBy].join('+')),
+    'recall.hit.rank_before_rerank': listed.map(([id]) => fusedRank.get(id)!),
+  })
 
   return {
     semanticEnabled: !!provider,

@@ -1,8 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { SpanKind } from '@opentelemetry/api'
 import type { z } from 'zod'
 import { config } from '../config'
 import type { Queryable } from '../db/client'
 import { log } from '../logger'
+import { step, traceUsage } from '../trace'
 
 /**
  * The one place conversation content can leave this server for an AI model. Every call is recorded in
@@ -25,12 +27,31 @@ export interface Llm {
 export class LlmError extends Error {}
 
 export function getLlm(db: Queryable): Llm | null {
-  if (config.aiProvider === 'anthropic') return anthropicLlm(db, config.aiModel, config.anthropicApiKey || undefined)
+  if (config.aiProvider === 'anthropic') return traced(anthropicLlm(db, config.aiModel, config.anthropicApiKey || undefined))
   if (config.aiProvider === 'gemini') {
     if (!config.geminiApiKey) throw new LlmError('AI_PROVIDER=gemini requires GEMINI_API_KEY')
-    return geminiLlm(db, config.aiModel, config.geminiApiKey)
+    return traced(geminiLlm(db, config.aiModel, config.geminiApiKey))
   }
   return null
+}
+
+/** Makes each call a step of the recall that asked for it; the providers add their token counts with traceUsage. */
+function traced(llm: Llm): Llm {
+  return {
+    ...llm,
+    json: (args) =>
+      step(
+        'recall.ai_call',
+        {
+          'gen_ai.provider.name': llm.provider,
+          'gen_ai.request.model': llm.model,
+          'recall.purpose': args.purpose,
+          'recall.chars_sent': args.system.length + args.user.length,
+        },
+        () => llm.json(args),
+        SpanKind.CLIENT,
+      ),
+  }
 }
 
 export function aiDescription(): { enabled: boolean; provider: string; model: string | null } {
@@ -87,6 +108,10 @@ function geminiLlm(db: Queryable, model: string, apiKey: string): Llm {
             continue
           }
           if (!res.ok) throw new LlmError(`Gemini API error ${res.status}: ${json.error?.message?.slice(0, 300) ?? res.statusText}`)
+          const used = json.usageMetadata
+          // Google bills thinking tokens as output but reports them separately.
+          const output = used?.candidatesTokenCount == null ? null : used.candidatesTokenCount + (used.thoughtsTokenCount ?? 0)
+          traceUsage({ input: used?.promptTokenCount, output, requested: model, answeredBy: json.modelVersion })
           if (json.promptFeedback?.blockReason) throw new LlmError(`The AI model declined this request (${json.promptFeedback.blockReason}).`)
           const cand = json.candidates?.[0]
           if (cand?.finishReason === 'MAX_TOKENS') throw new LlmError('The AI response was cut off (output limit reached).')
@@ -116,6 +141,8 @@ function geminiLlm(db: Queryable, model: string, apiKey: string): Llm {
 interface GeminiResponse {
   candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]
   promptFeedback?: { blockReason?: string }
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
+  modelVersion?: string
   error?: { message?: string }
 }
 
@@ -137,6 +164,7 @@ function anthropicLlm(db: Queryable, model: string, apiKey?: string): Llm {
           messages: [{ role: 'user', content: user }],
         })
         const message = await stream.finalMessage()
+        traceUsage({ input: message.usage.input_tokens, output: message.usage.output_tokens, requested: model, answeredBy: message.model })
         if (message.stop_reason === 'refusal') throw new LlmError('The AI model declined this request.')
         if (message.stop_reason === 'max_tokens') throw new LlmError('The AI response was cut off (output limit reached).')
         const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('')

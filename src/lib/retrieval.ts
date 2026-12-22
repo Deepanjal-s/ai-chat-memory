@@ -2,6 +2,7 @@ import type { Db } from './db/client'
 import { config } from './config'
 import { normalizeEntityName } from './knowledge/types'
 import { search } from './search'
+import { recall, step, type SpanHandle } from './trace'
 
 export interface ItemSource {
   type: 'item'
@@ -92,11 +93,15 @@ export async function detectEntities(db: Db, text: string): Promise<{ id: number
  * Collects the evidence for a question or document: knowledge items (with their status and whether something
  * later replaced or contradicts them) and the most relevant original messages. Sources are numbered S1..Sn.
  */
-export async function retrieve(db: Db, scope: RetrievalScope): Promise<Source[]> {
+export function retrieve(db: Db, scope: RetrievalScope): Promise<Source[]> {
+  return recall('recall.retrieve', {}, (span) => runRetrieve(db, scope, span))
+}
+
+async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Promise<Source[]> {
   const maxItems = scope.maxItems ?? 50
   const maxMessages = scope.maxMessages ?? 20
   const params: unknown[] = [scope.entityIds ?? [], scope.query, scope.from ?? null, scope.to ?? null, maxItems]
-  const items = await db.query<{
+  const items = await step('recall.knowledge', {}, () => db.query<{
     id: number
     kind: string
     status: string
@@ -136,7 +141,7 @@ export async function retrieve(db: Db, scope: RetrievalScope): Promise<Source[]>
                k.effective_at DESC NULLS LAST
       LIMIT $5`,
     params,
-  )
+  ))
 
   let { hits } = await search(db, { q: scope.query, from: scope.from, to: scope.to, limit: maxMessages * 4 })
   if (scope.entityIds?.length) {
@@ -208,6 +213,7 @@ export async function retrieve(db: Db, scope: RetrievalScope): Promise<Source[]>
       origin: m.origin,
     })
   }
+  span.set({ 'recall.sources.items': items.length, 'recall.sources.messages': sources.length - items.length })
   return sources
 }
 

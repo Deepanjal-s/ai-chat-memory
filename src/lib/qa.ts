@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { getLlm, type Llm } from './ai/llm'
 import type { Db } from './db/client'
 import { KIND_LABEL, STATUS_LABEL } from './knowledge/types'
+import { recall, step, type SpanHandle } from './trace'
 import { detectEntities, itemNumberMap, limitMemoryHits, parseTimeWindow, retrieve, type Source } from './retrieval'
 
 export interface Answer {
@@ -54,10 +55,29 @@ Rules:
 
 export async function answerQuestion(db: Db, question: string, llm: Llm | null = getLlm(db)): Promise<Answer> {
   const q = question.trim().slice(0, 2000)
-  const entities = await detectEntities(db, q)
+  return recall('recall.ask', { 'recall.query_chars': q.length }, async (span) => {
+    const answer = await runAnswer(db, q, llm, span)
+    span.set({
+      'recall.mode': answer.mode,
+      'recall.confidence': answer.confidence,
+      'recall.sources.used': answer.sources.length,
+      'recall.citations.removed': answer.removedCitations,
+    })
+    return answer
+  })
+}
+
+async function runAnswer(db: Db, q: string, llm: Llm | null, span: SpanHandle): Promise<Answer> {
+  const entities = await step('recall.detect_entities', {}, () => detectEntities(db, q))
   const { from } = parseTimeWindow(q)
   const retrieved = await retrieve(db, { query: q, entityIds: entities.map((e) => e.id), from, maxItems: 45, maxMessages: 15 })
   const sources = llm ? limitMemoryHits(retrieved) : retrieved
+  // Numbered as in the answer's [S#] citations.
+  span.set({
+    'recall.source.types': sources.map((s) => s.type),
+    'recall.source.message_ids': sources.map((s) => s.messageId),
+    'recall.source.conversation_ids': sources.map((s) => s.conversationId),
+  })
   const base = {
     question: q,
     sources,
@@ -89,6 +109,7 @@ export async function answerQuestion(db: Db, question: string, llm: Llm | null =
     maxTokens: 16000,
   })
   const { text, removed, cited } = verifyCitations(res.answer, sources.length)
+  span.set({ 'recall.sources.cited': [...cited].sort((a, b) => a - b) })
   let confidence: Answer['confidence'] = res.confidence
   let answer = text
   if (confidence !== 'insufficient' && cited.size === 0) {

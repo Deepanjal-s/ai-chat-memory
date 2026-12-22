@@ -3,7 +3,7 @@
 
   Run by double-clicking setup.cmd (or: powershell -ExecutionPolicy Bypass -File setup.ps1).
   It will:
-    1. check that Node.js 22+ is installed,
+    1. check that Node.js 22.15+ is installed,
     2. ask for a sign-in password, a data folder (outside OneDrive) and an optional Gemini API key,
     3. install dependencies and build the app,
     4. write the configuration file (.env.local),
@@ -40,9 +40,9 @@ Write-Host 'Conversation Memory - setup' -ForegroundColor Green
 # 1. Node.js -------------------------------------------------------------------------------
 Step 'Checking Node.js'
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { Fail 'Node.js is not installed. Install the LTS version from https://nodejs.org (version 22 or newer), then run setup again.' }
-$major = [int]((node -v).Trim().TrimStart('v').Split('.')[0])
-if ($major -lt 22) { Fail "Node.js $major is too old. Install version 22 or newer from https://nodejs.org, then run setup again." }
+if (-not $node) { Fail 'Node.js is not installed. Install the LTS version from https://nodejs.org (version 22.15 or newer), then run setup again.' }
+$version = [version]((node -v).Trim().TrimStart('v'))
+if ($version -lt [version]'22.15') { Fail "Node.js $version is too old. Install version 22.15 or newer from https://nodejs.org, then run setup again." }
 Write-Host "    Node.js $(node -v) found"
 
 # 2. Questions -----------------------------------------------------------------------------

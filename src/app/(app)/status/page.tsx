@@ -28,7 +28,7 @@ export default async function StatusPage() {
   return (
     <>
       <AutoRefresh active={queued > 0} intervalMs={4000} />
-      <PageHeader title="Sync & processing status" subtitle="Where your data comes from, what the background worker is doing, and anything that needs attention." />
+      <PageHeader title="Sync & processing status" subtitle="Where your data comes from, what the background worker is doing, and anything that needs attention." actions={config.tracing !== 'none' && <Link href="/traces" className="text-sm text-accent">Recall traces →</Link>} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Conversations understood" value={`${fmtNum(s.processing.processed)} / ${fmtNum(s.processing.total)}`} hint={s.processing.pending ? `${s.processing.pending} waiting` : 'Up to date'} />
