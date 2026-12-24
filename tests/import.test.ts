@@ -247,6 +247,28 @@ describe('search', () => {
     expect(r.hits.some((h) => h.matchedBy.includes('semantic'))).toBe(true)
   })
 
+  it('applies the filters to every message of a semantic match, not only to the chunk', async () => {
+    // One chunk holds a question and its answer, so a filter can match one message and not the other.
+    const provider: EmbeddingProvider = {
+      name: 'toy',
+      external: false,
+      model: 'toy',
+      dim: 8,
+      async embed(texts) {
+        return texts.map((s) => [/postgresql/i.test(s) ? 1 : 0.001, 1, 0, 0, 0, 0, 0, 0])
+      },
+    }
+    await embedPendingChunks(db, provider)
+    const all = await search(db, { q: 'postgresql' }, provider)
+    expect(new Set(all.hits.map((h) => h.role))).toEqual(new Set(['user', 'assistant']))
+    for (const role of ['user', 'assistant'] as const) {
+      const r = await search(db, { q: 'postgresql', role }, provider)
+      expect(r.semanticError).toBeUndefined()
+      expect(r.hits.some((h) => h.matchedBy.includes('semantic'))).toBe(true)
+      expect(new Set(r.hits.map((h) => h.role))).toEqual(new Set([role]))
+    }
+  })
+
   it('logs external embedding calls but not on-device ones', async () => {
     const calls = async () => (await db.query<{ n: number }>('SELECT count(*)::int AS n FROM external_calls'))[0].n
     const toy = (external: boolean): EmbeddingProvider => ({

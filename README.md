@@ -100,7 +100,7 @@ invented data from `scripts/make-demo-export.ts` with keyword search and no AI.
 
 ## How it's tested
 
-CI runs `npm run typecheck` and `npm test` (112 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
+CI runs `npm run typecheck` and `npm test` (more than 130 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
 LongMemEval slice (6 per question type, with distractor sessions) through the real import and search, and fails if
 recall at 4,000 tokens drops more than one question below the recorded level or stops beating recency (32/36 any, 28/36 all evidence;
 newest-first gets 13/36 and 6/36). Full-size runs: `npx tsx scripts/bench-rankings.ts` (add `--rerank` / `--embed`)
