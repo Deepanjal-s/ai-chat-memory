@@ -70,6 +70,13 @@ export async function readExport(
   })()
 }
 
+/** The original JSON of one conversation, or null when it is not in this export. As in an import, a later copy counts. */
+export async function findInExport(filePath: string, externalId: string): Promise<RawConversation | null> {
+  let found: RawConversation | null = null
+  for await (const { raw } of await readExport(filePath)) if ((raw?.conversation_id ?? raw?.id) === externalId) found = raw
+  return found
+}
+
 /**
  * True when a ZIP looks like an official ChatGPT data export: it contains conversations.json (or numbered parts)
  * together with chat.html or user.json. Only the ZIP's directory is read, never file contents.

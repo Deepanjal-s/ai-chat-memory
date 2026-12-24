@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import type { Db, Queryable } from '../db/client'
-import { sha256 } from '../hash'
+import { sha256, textHash } from '../hash'
 import { getOrCreateSource, rebuildChunks, recountMessages } from '../importer/import'
+import { asThread, clean, countWords, essentialTexts, wholeText, type ChatMessage, type StoredText } from '../importer/sift'
 import { enqueueJob } from '../jobs'
+import { storeMode } from '../settings'
 
 /** What the browser extension sends after a ChatGPT reply finishes (validated strictly). */
 export const CapturePayloadSchema = z.object({
@@ -46,6 +48,15 @@ interface Existing {
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
+/** Fingerprint of the original text, also when only a part of it is stored. */
+const hashOf = (row: { content_text: string; text_hash: string | null }) => row.text_hash ?? textHash(row.content_text)
+
+/** Applies the storing rule to one captured chat. A word is rare when few messages of this chat have it. */
+function essentialOf(thread: ChatMessage[]): StoredText[] {
+  const seenIn = new Map<string, number>()
+  for (const m of thread) countWords(seenIn, clean(m.text))
+  return essentialTexts(thread, seenIn)
+}
 
 /**
  * Merges one live capture into the archive. The capture shows the thread exactly as ChatGPT currently displays it,
@@ -53,11 +64,15 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
  *  - messages are matched by ChatGPT's message id, or by identical role + text when the id is unknown;
  *  - stored messages the new thread no longer shows (edited/regenerated away) become "earlier versions";
  *  - text from an official export is authoritative and is never overwritten by a live capture.
- * The raw payload is kept in capture_events.
+ * The raw payload is kept in capture_events. When only the essential text is stored, it is kept without the texts, and the
+ * storing rule decides about new and changed messages; what it leaves out comes back only with a later export.
  */
 export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel = 'ChatGPT'): Promise<IngestResult> {
   const capturedAt = new Date(payload.capturedAt)
-  const visible = payload.messages.filter((m) => m.role !== 'system' && m.text.trim() !== '')
+  // A message without text, such as a photo, is not stored, but it keeps its place: the reply below it answers the photo.
+  const visible = asThread(payload.messages.filter((m) => m.role !== 'system')).filter((m) => m.text.trim() !== '')
+  const mode = await storeMode(db)
+  const texts = mode === 'essential' ? essentialOf(visible) : visible.map((m) => wholeText(m.text))
 
   const result = await db.tx(async (q) => {
     const sourceId = await getOrCreateSource(q, 'chatgpt', sourceLabel)
@@ -68,9 +83,9 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
     let created = false
     if (!conv) {
       ;[conv] = await q.query<{ id: number; title: string; created_at: Date | string | null }>(
-        `INSERT INTO conversations(source_id, external_id, title, created_at, updated_at, content_hash, origin, last_captured_at)
-         VALUES ($1, $2, $3, $4, $4, $5, 'live_capture', now()) RETURNING id, title, created_at`,
-        [sourceId, payload.conversationId, payload.title?.trim() || 'Untitled conversation', capturedAt.toISOString(), `live:${sha256(JSON.stringify(payload))}`],
+        `INSERT INTO conversations(source_id, external_id, title, created_at, updated_at, content_hash, origin, last_captured_at, store_mode)
+         VALUES ($1, $2, $3, $4, $4, $5, 'live_capture', now(), $6) RETURNING id, title, created_at`,
+        [sourceId, payload.conversationId, payload.title?.trim() || 'Untitled conversation', capturedAt.toISOString(), `live:${sha256(JSON.stringify(payload))}`, mode],
       )
       created = true
     }
@@ -81,24 +96,24 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
         ORDER BY canonical_position, id`,
       [conv.id],
     )
-    const allNodes = await q.query<{ node_external_id: string; role: string; content_text: string }>(
-      'SELECT node_external_id, role, content_text FROM messages WHERE conversation_id = $1',
+    const allNodes = await q.query<{ node_external_id: string; role: string; content_text: string; text_hash: string | null }>(
+      'SELECT node_external_id, role, content_text, text_hash FROM messages WHERE conversation_id = $1',
       [conv.id],
     )
 
     // Resolve a stable node id for every captured message.
     const byText = new Map<string, string[]>()
     for (const n of allNodes) {
-      const key = `${n.role}\n${norm(n.content_text)}`
+      const key = `${n.role}\n${hashOf(n)}`
       byText.set(key, [...(byText.get(key) ?? []), n.node_external_id])
     }
     const knownIds = new Set(allNodes.map((n) => n.node_external_id))
     const used = new Set<string>()
     const occurrences = new Map<string, number>()
-    const captured = visible.map((m) => {
+    const captured = visible.map((m, i) => {
       const key = `${m.role}\n${norm(m.text)}`
       let nodeId = m.id && knownIds.has(m.id) ? m.id : null
-      if (!nodeId) nodeId = (byText.get(key) ?? []).find((id) => !used.has(id)) ?? null
+      if (!nodeId) nodeId = (byText.get(`${m.role}\n${textHash(m.text)}`) ?? []).find((id) => !used.has(id)) ?? null
       if (!nodeId && m.id) nodeId = m.id
       if (!nodeId) {
         const k = (occurrences.get(key) ?? 0) + 1
@@ -106,7 +121,7 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
         nodeId = `cap:${sha256(`${key}\n${k}`).slice(0, 32)}`
       }
       used.add(nodeId)
-      return { ...m, nodeId }
+      return { ...m, nodeId, stored: texts[i] }
     })
 
     // Decide the canonical visible thread after this capture.
@@ -154,9 +169,9 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
     }
 
     const capturedById = new Map(captured.map((c) => [c.nodeId, c]))
-    const stored = new Map<string, { id: number; content_text: string; origin: string }>()
-    for (const r of await q.query<{ id: number; node_external_id: string; content_text: string; origin: string }>(
-      'SELECT id, node_external_id, content_text, origin FROM messages WHERE conversation_id = $1 AND node_external_id = ANY($2::text[])',
+    const stored = new Map<string, { id: number; content_text: string; text_hash: string | null; origin: string }>()
+    for (const r of await q.query<{ id: number; node_external_id: string; content_text: string; text_hash: string | null; origin: string }>(
+      'SELECT id, node_external_id, content_text, text_hash, origin FROM messages WHERE conversation_id = $1 AND node_external_id = ANY($2::text[])',
       [conv.id, final],
     )) {
       stored.set(r.node_external_id, r)
@@ -173,13 +188,26 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
       const row = stored.get(nodeId)
       const position = base + k
       if (row) {
-        if (cap && norm(cap.text) !== norm(row.content_text)) {
+        // Back to 'everything': a live message that was shortened is stored in full as soon as it is seen again.
+        const completes = mode === 'everything' && row.text_hash !== null && row.origin !== 'export'
+        if (cap && (completes || textHash(cap.text) !== hashOf(row))) {
           if (row.origin === 'export') {
             exportTextKept++
           } else {
             await q.query(
-              `UPDATE messages SET content_text = $2, content_hash = $3, captured_at = $4, model_slug = coalesce($5, model_slug) WHERE id = $1`,
-              [row.id, cap.text, sha256(`${cap.role}\n${cap.text}`), capturedAt.toISOString(), cap.model ?? null],
+              `UPDATE messages SET content_text = $2, content_hash = $3, captured_at = $4, model_slug = coalesce($5, model_slug),
+                 stored_why = $6, full_bytes = $7, text_hash = $8, search_words = $9 WHERE id = $1`,
+              [
+                row.id,
+                cap.stored.text,
+                sha256(`${cap.role}\n${cap.text}`),
+                capturedAt.toISOString(),
+                cap.model ?? null,
+                cap.stored.why,
+                cap.stored.fullBytes,
+                cap.stored.textHash,
+                cap.stored.searchWords,
+              ],
             )
             updated++
           }
@@ -196,14 +224,14 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
         await q.query(
           `INSERT INTO messages(conversation_id, node_external_id, parent_node_external_id, role, content_type, content_text, created_at,
              captured_at, model_slug, is_hidden, is_canonical, canonical_position, depth, sibling_index, sibling_count, content_hash,
-             present_in_latest, metadata, origin)
-           VALUES ($1,$2,$3,$4,'text',$5,$6,$6,$7,false,true,$8,$9,$10,$11,$12,true,$13::jsonb,'live_capture')`,
+             present_in_latest, metadata, origin, stored_why, full_bytes, text_hash, search_words)
+           VALUES ($1,$2,$3,$4,'text',$5,$6,$6,$7,false,true,$8,$9,$10,$11,$12,true,$13::jsonb,'live_capture',$14,$15,$16,$17)`,
           [
             conv.id,
             nodeId,
             parent,
             cap.role,
-            cap.text,
+            cap.stored.text,
             capturedAt.toISOString(),
             cap.model ?? null,
             position,
@@ -212,6 +240,10 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
             cap.variant?.count ?? 1,
             sha256(`${cap.role}\n${cap.text}`),
             JSON.stringify({ approximate_time: true, captured_from: 'browser_extension' }),
+            cap.stored.why,
+            cap.stored.fullBytes,
+            cap.stored.textHash,
+            cap.stored.searchWords,
           ],
         )
         added++
@@ -235,7 +267,8 @@ export async function ingestCapture(db: Db, payload: CapturePayload, sourceLabel
     return { conversationId: conv.id, created, added, updated, unchanged, movedToEarlierVersions: demote.length, exportTextKept }
   })
 
-  await logCapture(db, payload, result.conversationId, 'ok', null, result)
+  const messages = payload.messages.map(({ text, ...m }) => ({ ...m, textBytes: Buffer.byteLength(text) }))
+  await logCapture(db, mode === 'essential' ? { ...payload, messages } : payload, result.conversationId, 'ok', null, result)
   return result
 }
 

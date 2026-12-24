@@ -1,5 +1,6 @@
 import type { Db } from './db/client'
 import { config } from './config'
+import { IS_SHORTENED } from './importer/sift'
 import { normalizeEntityName } from './knowledge/types'
 import { search } from './search'
 import { recall, step, type SpanHandle } from './trace'
@@ -165,9 +166,10 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
         role: string | null
         created_at: Date | null
         content_text: string
+        is_shortened: boolean
         origin: string
       }>(
-        `SELECT m.id, m.conversation_id, c.title, c.external_id, m.role, m.created_at, m.content_text, m.origin
+        `SELECT m.id, m.conversation_id, c.title, c.external_id, m.role, m.created_at, m.content_text, ${IS_SHORTENED} AS is_shortened, m.origin
            FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.id = ANY($1::int[])`,
         [msgIds],
       )
@@ -209,7 +211,7 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
       role: m.role,
       date: iso(m.created_at),
       text: m.content_text.length > LIMIT ? m.content_text.slice(0, LIMIT) : m.content_text,
-      truncated: m.content_text.length > LIMIT,
+      truncated: m.content_text.length > LIMIT || m.is_shortened,
       origin: m.origin,
     })
   }

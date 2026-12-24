@@ -1,5 +1,6 @@
 import type { Db } from './db/client'
 import type { ImportStats } from './importer/import'
+import type { StoreMode } from './settings'
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null)
 
@@ -42,6 +43,16 @@ export async function exportFreshness(db: Db, reminderDays: number) {
     ageDays,
     stale: ageDays === null || ageDays >= reminderDays,
   }
+}
+
+/** Conversations from exports whose text is not stored in the way that is chosen now, and whether an import is running. */
+export async function storedOtherWay(db: Db, mode: StoreMode) {
+  const [row] = await db.query<{ conversations: number; importing: boolean }>(
+    `SELECT (SELECT count(*) FROM conversations WHERE origin = 'export' AND store_mode <> $1)::int AS conversations,
+            EXISTS (SELECT 1 FROM import_batches WHERE status IN ('queued', 'processing')) AS importing`,
+    [mode],
+  )
+  return row
 }
 
 export async function recentWatchedFiles(db: Db, limit = 8) {
@@ -115,6 +126,8 @@ export interface ReaderMessage {
   authorName: string | null
   contentType: string | null
   text: string
+  /** Why the text is not the original, word for word (see STORED_WHY in src/lib/format.ts); null when it is. */
+  storedWhy: string | null
   createdAt: string | null
   modelSlug: string | null
   isHidden: boolean
@@ -142,6 +155,7 @@ export async function getConversation(db: Db, id: number) {
     first_seen_batch_id: number | null
     last_changed_batch_id: number | null
     source_label: string
+    store_mode: StoreMode
   }>(
     `SELECT c.*, s.label AS source_label FROM conversations c JOIN sources s ON s.id = c.source_id WHERE c.id = $1`,
     [id],
@@ -155,6 +169,7 @@ export async function getConversation(db: Db, id: number) {
     author_name: string | null
     content_type: string | null
     content_text: string
+    stored_why: string | null
     created_at: Date | null
     model_slug: string | null
     is_hidden: boolean
@@ -165,7 +180,7 @@ export async function getConversation(db: Db, id: number) {
     metadata: Record<string, unknown>
     canonical_position: number | null
   }>(
-    `SELECT id, node_external_id, parent_node_external_id, role, author_name, content_type, content_text, created_at,
+    `SELECT id, node_external_id, parent_node_external_id, role, author_name, content_type, content_text, stored_why, created_at,
             model_slug, is_hidden, is_canonical, sibling_index, sibling_count, present_in_latest, metadata, canonical_position
        FROM messages WHERE conversation_id = $1
       ORDER BY canonical_position NULLS LAST, created_at NULLS FIRST, id`,
@@ -179,6 +194,7 @@ export async function getConversation(db: Db, id: number) {
     authorName: r.author_name,
     contentType: r.content_type,
     text: r.content_text,
+    storedWhy: r.stored_why,
     createdAt: iso(r.created_at),
     modelSlug: r.model_slug,
     isHidden: r.is_hidden,
@@ -206,6 +222,7 @@ export async function getConversation(db: Db, id: number) {
     isArchived: c.is_archived,
     missing: c.missing_since_batch_id !== null,
     sourceLabel: c.source_label,
+    storeMode: c.store_mode,
     canonical: rows.filter((r) => r.is_canonical).map(toMsg),
     offPath: rows.filter((r) => !r.is_canonical).map(toMsg),
     versions: versions.map((v) => ({ version: v.version, batchId: v.batch_id, createdAt: iso(v.created_at) })),

@@ -17,6 +17,11 @@ export async function setSetting(q: Queryable, key: string, value: unknown): Pro
 /** Live capture is off until the owner turns it on (see the terms-of-service note in Settings). */
 export const captureEnabled = (q: Queryable) => getSetting<boolean>(q, 'capture_enabled', false)
 
+/** What imports and live captures store of a chat: every word, or only the essential text (src/lib/importer/sift.ts). */
+export const STORE_MODES = ['everything', 'essential'] as const
+export type StoreMode = (typeof STORE_MODES)[number]
+export const storeMode = (q: Queryable) => getSetting<StoreMode>(q, 'store_mode', 'everything')
+
 // ---- Browser extension pairing tokens (only a SHA-256 of each token is stored) -----------
 
 export async function createExtensionToken(q: Queryable, label: string): Promise<{ id: number; token: string }> {
