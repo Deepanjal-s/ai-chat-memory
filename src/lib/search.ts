@@ -168,8 +168,13 @@ async function runSearch(
         await record(db, { provider: provider.name, model: provider.model, purpose: 'search_query_embedding', chars: q.length, ok: true })
       }
       semantic = await step('search.vector', {}, async (s) => {
+        // A chunk holds a whole turn, so the filters must also pick the messages inside it: otherwise a
+        // search for user messages, or for one month, returns the other messages of a matching chunk.
         const found = await db.query<{ message_ids: number[] }>(
-          `SELECT ch.message_ids FROM chunks ch
+          `SELECT ARRAY(SELECT m.id FROM unnest(ch.message_ids) WITH ORDINALITY AS u(id, n)
+                          JOIN messages m ON m.id = u.id ${where}
+                         ORDER BY u.n) AS message_ids
+             FROM chunks ch
             WHERE ch.embedding IS NOT NULL
               AND EXISTS (SELECT 1 FROM messages m WHERE m.id = ANY(ch.message_ids) ${where})
             ORDER BY ch.embedding <=> $1::vector
