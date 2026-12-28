@@ -1,4 +1,5 @@
-"""Builds tests/fixtures/longmemeval-mini.jsonl.gz, the retrieval regression fixture.
+"""Builds tests/fixtures/longmemeval-mini.jsonl.gz, the retrieval regression fixture, and the known answers
+beside it (longmemeval-mini-answers.json), which tell whether a shortened message still holds what was asked for.
 
     python bench/make_fixture.py path/to/longmemeval_s_cleaned.json
 
@@ -24,9 +25,10 @@ def main(src: str, dst: str = "tests/fixtures/longmemeval-mini.jsonl.gz") -> Non
             continue
         if any(t.get("has_answer") for s in q["haystack_sessions"] for t in s):
             by_type[q["question_type"]].append(q)
-    out = []
+    out, answers = [], {}
     for kind in sorted(by_type):
         for q in by_type[kind][:PER_TYPE]:
+            answers[q["question_id"]] = str(q["answer"])
             sessions = list(zip(q["haystack_session_ids"], q["haystack_sessions"]))
             ev_idx = [i for i, (_, s) in enumerate(sessions) if any(t.get("has_answer") for t in s)]
             others = [i for i in range(len(sessions)) if i not in ev_idx]
@@ -44,6 +46,9 @@ def main(src: str, dst: str = "tests/fixtures/longmemeval-mini.jsonl.gz") -> Non
     with gzip.GzipFile(dst, "wb", mtime=0) as f:
         for c in out:
             f.write((json.dumps(c, ensure_ascii=True) + "\n").encode("ascii"))
+    with open(dst.replace(".jsonl.gz", "-answers.json"), "w", encoding="utf-8") as f:
+        json.dump(answers, f, indent=1, ensure_ascii=False)
+        f.write("\n")
     print(f"wrote {len(out)} questions to {dst}", file=sys.stderr)
 
 
