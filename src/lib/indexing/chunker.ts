@@ -34,16 +34,16 @@ export function chunkConversation(
   const header = `Conversation: "${title}"${date ? ` · ${date.toISOString().slice(0, 10)}` : ''}`
   const turns: ChunkInputMessage[][] = []
   for (const m of messages) {
-    if (!m.text.trim()) continue
-    if (m.role === 'user' || turns.length === 0) turns.push([m])
-    else turns[turns.length - 1].push(m)
+    // A user message without text (a photo, or one that is not stored) still starts a turn: its reply belongs to it.
+    if (m.role === 'user' || turns.length === 0) turns.push([])
+    if (m.text.trim()) turns[turns.length - 1].push(m)
   }
 
   const out: Chunk[] = []
   const push = (messageIds: number[], text: string) =>
     out.push({ messageIds, ordinal: out.length, contextHeader: header, text })
 
-  for (const turn of turns) {
+  for (const turn of turns.filter((t) => t.length)) {
     const rendered = turn.map((m) => `${ROLE_LABEL[m.role ?? ''] ?? m.role ?? 'Message'}: ${m.text.trim()}`)
     const whole = rendered.join('\n\n')
     if (whole.length <= MAX_CHARS) {

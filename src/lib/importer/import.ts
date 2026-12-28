@@ -3,8 +3,11 @@ import path from 'node:path'
 import type { Db, Queryable } from '../db/client'
 import { chunkConversation } from '../indexing/chunker'
 import { enqueueJob } from '../jobs'
+import { log } from '../logger'
+import { storeMode, type StoreMode } from '../settings'
 import { readExport } from './export-reader'
-import { normalizeConversation, type NormalizedConversation, type NormalizedNode, type RawConversation } from './normalize'
+import { extractText, normalizeConversation, type NormalizedConversation, type NormalizedNode, type RawConversation } from './normalize'
+import { IS_SHORTENED, clean, countWords, essentialTexts, wholeText, type StoredText } from './sift'
 
 export interface ImportStats {
   format?: 'zip' | 'json'
@@ -15,6 +18,8 @@ export interface ImportStats {
   newConversations: number
   updatedConversations: number
   unchangedConversations: number
+  /** Unchanged conversations whose text was stored in the other way, because the person asked for it (importFilesAgain). */
+  storedAgain: number
   /** Conversations whose incoming copy is older than what is stored; kept as a historical version only. */
   olderVersionsKept: number
   failedConversations: number
@@ -26,6 +31,19 @@ export interface ImportStats {
   missingFromExport: number
   exportAsOf?: string | null
   reconciliation?: Reconciliation
+  /** Missing on imports from before there was a choice. */
+  text?: TextStats
+}
+
+/** What is stored of the text of an export, counted in the archive after the import. */
+export interface TextStats {
+  mode: StoreMode
+  /** Messages stored in full, shortened and not stored. Messages without any text are not counted. */
+  full: number
+  shortened: number
+  skipped: number
+  bytes: number
+  storedBytes: number
 }
 
 export interface Reconciliation {
@@ -44,6 +62,7 @@ const emptyStats = (): ImportStats => ({
   newConversations: 0,
   updatedConversations: 0,
   unchangedConversations: 0,
+  storedAgain: 0,
   olderVersionsKept: 0,
   failedConversations: 0,
   duplicatesInFile: 0,
@@ -113,6 +132,22 @@ export async function registerUpload(
 }
 
 /**
+ * Prepares one more import of every export file that is stored, in the order of the first time. Only these also store
+ * unchanged conversations in the way that is chosen now. Any other import leaves them as they are, because nobody
+ * should find old chats shortened after a normal import.
+ */
+export async function importFilesAgain(db: Queryable): Promise<number[]> {
+  const rows = await db.query<{ id: number }>(
+    `INSERT INTO import_batches(source_id, original_filename, file_sha256, file_size, stored_path, origin)
+     SELECT source_id, original_filename, file_sha256, file_size, stored_path, 'again' FROM import_batches
+      WHERE id IN (SELECT min(id) FROM import_batches WHERE status IN ('complete', 'complete_with_errors') GROUP BY source_id, file_sha256)
+      ORDER BY id
+     RETURNING id`,
+  )
+  return rows.map((r) => r.id).sort((a, b) => a - b)
+}
+
+/**
  * Imports one export batch. Idempotent: re-running a batch (e.g. after a crash) converges to the same state,
  * because conversations are keyed by their ChatGPT id and messages by their tree node id.
  */
@@ -121,8 +156,8 @@ export async function runImport(
   batchId: number,
   opts: { onProgress?: (s: ImportStats) => void; progressEvery?: number } = {},
 ): Promise<ImportStats> {
-  const [batch] = await db.query<{ id: number; source_id: number; stored_path: string }>(
-    'SELECT id, source_id, stored_path FROM import_batches WHERE id = $1',
+  const [batch] = await db.query<{ id: number; source_id: number; stored_path: string; origin: string }>(
+    'SELECT id, source_id, stored_path, origin FROM import_batches WHERE id = $1',
     [batchId],
   )
   if (!batch) throw new Error(`Import batch ${batchId} not found`)
@@ -131,6 +166,7 @@ export async function runImport(
     batchId,
   ])
 
+  const storing: Storing = { mode: await storeMode(db), unchangedToo: batch.origin === 'again' }
   const stats = emptyStats()
   const seen = new Set<string>()
   /** Live node count each stored conversation must have after this batch, keyed by ChatGPT id. */
@@ -147,6 +183,8 @@ export async function runImport(
     ])
 
   try {
+    // Which words are rare is known only when the whole file has been read once.
+    const seenIn = storing.mode === 'essential' ? await wordsOfExport(batch.stored_path) : null
     const entries = await readExport(batch.stored_path, (inv) => {
       stats.format = inv.format
       stats.conversationFiles = inv.conversationFiles
@@ -158,6 +196,7 @@ export async function runImport(
       let n: NormalizedConversation
       try {
         n = normalizeConversation(entry.raw)
+        if (seenIn) keepEssential(n.nodes, seenIn)
       } catch (e) {
         stats.failedConversations++
         await issue('error', fallbackId, `${entry.file}[${entry.index}]: ${(e as Error).message}`)
@@ -174,7 +213,7 @@ export async function runImport(
         await issue('warning', n.externalId, w)
       }
       try {
-        const live = await db.tx((q) => upsertConversation(q, batch.source_id, batchId, entry.raw, n, stats))
+        const live = await db.tx((q) => upsertConversation(q, batch.source_id, batchId, entry.raw, n, stats, storing))
         expectedNodes.set(n.externalId, live)
         stats.nodesInFile += n.nodes.length
       } catch (e) {
@@ -190,6 +229,8 @@ export async function runImport(
     stats.exportAsOf = exportAsOf?.toISOString() ?? null
     stats.missingFromExport = await markMissing(db, batch.source_id, batchId, stats, exportAsOf)
     stats.reconciliation = await reconcile(db, batchId, expectedNodes)
+    stats.text = await countText(db, batchId, storing.mode)
+    if (stats.storedAgain) await freeSpace(db)
     const status: BatchStatus =
       stats.failedConversations > 0 || !stats.reconciliation.ok ? 'complete_with_errors' : 'complete'
     if (!stats.reconciliation.ok) {
@@ -217,6 +258,43 @@ export async function runImport(
   }
 }
 
+interface Storing {
+  mode: StoreMode
+  /** Unchanged conversations follow the mode as well. */
+  unchangedToo: boolean
+}
+
+/** Counts in how many messages of the export each word occurs. */
+async function wordsOfExport(file: string): Promise<Map<string, number>> {
+  const seenIn = new Map<string, number>()
+  for await (const { raw } of await readExport(file)) {
+    try {
+      for (const node of Object.values(raw.mapping ?? {})) if (node?.message) countWords(seenIn, clean(extractText(node.message)))
+    } catch {
+      // The import itself reports a conversation that cannot be read.
+    }
+  }
+  return seenIn
+}
+
+/** Applies the storing rule to a conversation: first to the thread that ChatGPT shows, then to edited and regenerated versions. */
+function keepEssential(nodes: NormalizedNode[], seenIn: Map<string, number>): void {
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]))
+  /** The message above in the chat as the person sees it. */
+  const before = (node: NormalizedNode) => {
+    let up = node
+    for (let i = 0; i < nodes.length && up.parentId; i++) {
+      up = byId.get(up.parentId)!
+      if (!up.isHidden && (up.role === 'user' || up.role === 'assistant')) return { role: up.role, text: stripNul(up.text) }
+    }
+    return null
+  }
+  const position = (n: NormalizedNode) => n.canonicalPosition ?? nodes.length
+  const inOrder = [...nodes].sort((a, b) => position(a) - position(b))
+  const texts = essentialTexts(inOrder.map((n) => ({ role: n.role, text: stripNul(n.text), before: before(n) })), seenIn)
+  inOrder.forEach((n, i) => (n.stored = texts[i]))
+}
+
 async function upsertConversation(
   q: Queryable,
   sourceId: number,
@@ -224,11 +302,22 @@ async function upsertConversation(
   raw: RawConversation,
   n: NormalizedConversation,
   stats: ImportStats,
+  { mode, unchangedToo }: Storing,
 ): Promise<number> {
-  const [existing] = await q.query<{ id: number; content_hash: string; version: number; updated_at: Date | string | null; node_count: number }>(
-    'SELECT id, content_hash, version, updated_at, node_count FROM conversations WHERE source_id = $1 AND external_id = $2',
+  const [existing] = await q.query<{
+    id: number
+    title: string
+    content_hash: string
+    version: number
+    updated_at: Date | string | null
+    node_count: number
+    store_mode: StoreMode
+  }>(
+    'SELECT id, title, content_hash, version, updated_at, node_count, store_mode FROM conversations WHERE source_id = $1 AND external_id = $2',
     [sourceId, n.externalId],
   )
+  // The JSON copy holds every word once more. With 'essential' the original is read from the export file instead.
+  const rawJson = jsonForPostgres(mode === 'essential' ? { update_time: raw.update_time ?? null } : raw)
 
   if (existing && existing.content_hash === n.contentHash) {
     await q.query(
@@ -236,10 +325,12 @@ async function upsertConversation(
       [batchId, n.isArchived, existing.id],
     )
     stats.unchangedConversations++
+    if (unchangedToo && existing.store_mode !== mode) {
+      await storeAgain(q, existing, batchId, mode, n, rawJson)
+      stats.storedAgain++
+    }
     return existing.node_count
   }
-
-  const rawJson = jsonForPostgres(raw)
 
   if (existing) {
     // Compare with the newest export already stored (live captures don't count: they are not an export).
@@ -254,6 +345,7 @@ async function upsertConversation(
         existing.id,
         n.contentHash,
       ])
+      if (unchangedToo) await replaceRaw(q, existing.id, batchId, n.contentHash, rawJson, mode)
       if (known.length === 0) {
         const [{ v }] = await q.query<{ v: number }>(
           'SELECT coalesce(max(version), 0) + 1 AS v FROM conversation_versions WHERE conversation_id = $1',
@@ -277,8 +369,8 @@ async function upsertConversation(
     const [row] = await q.query<{ id: number }>(
       `INSERT INTO conversations(source_id, external_id, title, created_at, updated_at, current_node_external_id, content_hash,
          version, message_count, node_count, branch_count, model_slugs, is_archived,
-         first_seen_batch_id, last_seen_batch_id, last_changed_batch_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12,$13,$13,$13) RETURNING id`,
+         first_seen_batch_id, last_seen_batch_id, last_changed_batch_id, store_mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12,$13,$13,$13,$14) RETURNING id`,
       [
         sourceId,
         n.externalId,
@@ -293,6 +385,7 @@ async function upsertConversation(
         n.modelSlugs,
         n.isArchived,
         batchId,
+        mode,
       ],
     )
     conversationId = row.id
@@ -307,7 +400,7 @@ async function upsertConversation(
     await q.query(
       `UPDATE conversations SET title = $1, created_at = $2, updated_at = $3, current_node_external_id = $4, content_hash = $5,
          version = $6, message_count = $7, node_count = $8, branch_count = $9, model_slugs = $10, is_archived = $11,
-         last_seen_batch_id = $12, last_changed_batch_id = $12, missing_since_batch_id = NULL
+         last_seen_batch_id = $12, last_changed_batch_id = $12, missing_since_batch_id = NULL, store_mode = $14
        WHERE id = $13`,
       [
         n.title,
@@ -323,6 +416,7 @@ async function upsertConversation(
         n.isArchived,
         batchId,
         conversationId,
+        mode,
       ],
     )
     stats.updatedConversations++
@@ -344,6 +438,52 @@ function insertVersion(q: Queryable, conversationId: number, version: number, ba
   )
 }
 
+/** Makes the JSON copy of a version that is stored already fit the way that is chosen now, if it does not. */
+function replaceRaw(q: Queryable, conversationId: number, batchId: number, hash: string, rawJson: string, mode: StoreMode) {
+  return q.query(
+    `UPDATE conversation_versions SET raw = $3::jsonb, batch_id = $4
+      WHERE conversation_id = $1 AND content_hash = $2 AND (raw ? 'mapping') <> $5`,
+    [conversationId, hash, rawJson, batchId, mode === 'everything'],
+  )
+}
+
+/**
+ * Stores the text of an unchanged conversation in the way that is chosen now. Nothing but the text changes, because a
+ * live capture may have moved the thread on since this export.
+ */
+async function storeAgain(
+  q: Queryable,
+  conv: { id: number; title: string },
+  batchId: number,
+  mode: StoreMode,
+  n: NormalizedConversation,
+  rawJson: string,
+): Promise<void> {
+  await q.query('UPDATE conversations SET store_mode = $2 WHERE id = $1', [conv.id, mode])
+  await replaceRaw(q, conv.id, batchId, n.contentHash, rawJson, mode)
+  const texts = n.nodes.map(storedText)
+  await q.query(
+    `UPDATE messages m SET content_text = v.content_text, stored_why = v.stored_why, full_bytes = v.full_bytes, text_hash = v.text_hash,
+            search_words = v.search_words
+       FROM unnest($2::text[], $3::text[], $4::text[], $5::int[], $6::text[], $7::text[])
+              AS v(node, content_text, stored_why, full_bytes, text_hash, search_words)
+      WHERE m.conversation_id = $1 AND m.node_external_id = v.node`,
+    [
+      conv.id,
+      n.nodes.map((node) => node.nodeId),
+      texts.map((t) => t.text),
+      texts.map((t) => t.why),
+      texts.map((t) => t.fullBytes),
+      texts.map((t) => t.textHash),
+      texts.map((t) => t.searchWords),
+    ],
+  )
+  await rebuildChunks(q, conv.id, conv.title, n.createdAt)
+  await enqueueJob(q, 'process_conversation', { conversationId: conv.id }, { dedupeKey: `process:${conv.id}` })
+}
+
+const storedText = (node: NormalizedNode): StoredText => node.stored ?? wholeText(stripNul(node.text))
+
 const NODE_COLS = [
   'conversation_id',
   'node_external_id',
@@ -352,6 +492,10 @@ const NODE_COLS = [
   'author_name',
   'content_type',
   'content_text',
+  'stored_why',
+  'full_bytes',
+  'text_hash',
+  'search_words',
   'created_at',
   'model_slug',
   'is_hidden',
@@ -394,6 +538,7 @@ async function upsertNodes(
     const slice = nodes.slice(i, i + BATCH)
     const params: unknown[] = []
     const tuples = slice.map((node) => {
+      const stored = storedText(node)
       const values = [
         conversationId,
         node.nodeId,
@@ -401,7 +546,11 @@ async function upsertNodes(
         node.role,
         node.authorName,
         node.contentType,
-        stripNul(node.text),
+        stored.text,
+        stored.why,
+        stored.fullBytes,
+        stored.textHash,
+        stored.searchWords,
         iso(node.createdAt),
         node.modelSlug,
         node.isHidden,
@@ -425,7 +574,9 @@ async function upsertNodes(
       `INSERT INTO messages(${NODE_COLS.join(',')}, present_in_latest) VALUES ${tuples.join(',')}
        ON CONFLICT (conversation_id, node_external_id) DO UPDATE SET
          parent_node_external_id = EXCLUDED.parent_node_external_id, role = EXCLUDED.role, author_name = EXCLUDED.author_name,
-         content_type = EXCLUDED.content_type, content_text = EXCLUDED.content_text, created_at = EXCLUDED.created_at,
+         content_type = EXCLUDED.content_type, content_text = EXCLUDED.content_text, stored_why = EXCLUDED.stored_why,
+         full_bytes = EXCLUDED.full_bytes, text_hash = EXCLUDED.text_hash, search_words = EXCLUDED.search_words,
+         created_at = EXCLUDED.created_at,
          model_slug = EXCLUDED.model_slug, is_hidden = EXCLUDED.is_hidden, is_canonical = EXCLUDED.is_canonical,
          canonical_position = EXCLUDED.canonical_position, depth = EXCLUDED.depth, sibling_index = EXCLUDED.sibling_index,
          sibling_count = EXCLUDED.sibling_count, metadata = EXCLUDED.metadata, present_in_latest = true, origin = 'export',
@@ -540,6 +691,29 @@ async function reconcile(db: Db, batchId: number, expectedNodes: Map<string, num
     expectedNodes: expected,
     storedNodes: row.nodes,
     ok: expectedNodes.size === row.convs && expected === row.nodes,
+  }
+}
+
+async function countText(db: Db, batchId: number, mode: StoreMode): Promise<TextStats> {
+  const [row] = await db.query<Omit<TextStats, 'mode'>>(
+    `SELECT count(*) FILTER (WHERE m.content_text <> '' AND NOT ${IS_SHORTENED})::int AS full,
+            count(*) FILTER (WHERE m.content_text <> '' AND ${IS_SHORTENED})::int AS shortened,
+            count(*) FILTER (WHERE m.content_text = '')::int AS skipped,
+            coalesce(sum(coalesce(m.full_bytes, octet_length(m.content_text))), 0)::float8 AS bytes,
+            coalesce(sum(octet_length(m.content_text) + octet_length(m.search_words)), 0)::float8 AS "storedBytes"
+       FROM conversations c JOIN messages m ON m.conversation_id = c.id AND m.present_in_latest AND m.origin = 'export'
+      WHERE c.last_seen_batch_id = $1 AND (m.content_text <> '' OR m.stored_why IS NOT NULL)`,
+    [batchId],
+  )
+  return { mode, ...row }
+}
+
+/** PostgreSQL keeps the space of replaced rows for itself. After texts were stored again, this gives it back. */
+async function freeSpace(db: Db): Promise<void> {
+  try {
+    for (const table of ['messages', 'chunks', 'conversation_versions']) await db.exec(`VACUUM FULL ${table}`)
+  } catch (e) {
+    log('warn', 'free_space_failed', { error: (e as Error).message })
   }
 }
 

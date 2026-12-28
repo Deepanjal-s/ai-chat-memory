@@ -1,4 +1,5 @@
 import { sha256, stableStringify } from '../hash'
+import type { StoredText } from './sift'
 
 /** Shape of one conversation in ChatGPT's conversations.json (only the fields we rely on). */
 export interface RawConversation {
@@ -37,6 +38,8 @@ export interface NormalizedNode {
   authorName: string | null
   contentType: string | null
   text: string
+  /** Set when only the essential text is stored. */
+  stored?: StoredText
   createdAt: Date | null
   modelSlug: string | null
   isHidden: boolean

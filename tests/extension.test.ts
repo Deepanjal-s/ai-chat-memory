@@ -58,6 +58,13 @@ describe('extension page reader (simulated ChatGPT page)', () => {
     expect(extract(page({ variant: '2/3' })).messages[1].variant).toEqual({ index: 2, count: 3 })
   })
 
+  it('keeps the place of a message that is only a picture', () => {
+    const turn = (role: string, id: string, inner: string) => `<div data-message-author-role="${role}" data-message-id="${id}">${inner}</div>`
+    const chat = turn('user', 'u1', '<button><img alt="Uploaded image" src="blob:x"></button>') + turn('assistant', 'a1', '<div class="markdown">A Maine Coon.</div>')
+    const snap = extract(page().replace('</main>', `${chat}${turn('assistant', 'a2', '<div class="markdown"></div>')}</main>`))
+    expect(snap.messages.slice(2).map((m: { id: string; text: string }) => [m.id, m.text])).toEqual([['u1', '[Image]'], ['a1', 'A Maine Coon.']])
+  })
+
   it('ignores pages that are not a conversation', () => {
     expect(extract(page(), 'https://chatgpt.com/')).toBeNull()
     expect(extract(page(), 'https://chatgpt.com/g/g-abc123/c/' + CONV).conversationId).toBe(CONV)

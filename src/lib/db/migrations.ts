@@ -330,6 +330,28 @@ CREATE TABLE external_calls (
 CREATE INDEX external_calls_at ON external_calls(at DESC);
 `,
   },
+  {
+    id: 4,
+    name: 'essential_text',
+    sql: () => `
+-- How the text of a conversation is stored: 'everything' or only the 'essential' (src/lib/importer/sift.ts).
+ALTER TABLE conversations ADD COLUMN store_mode text NOT NULL DEFAULT 'everything';
+
+-- Why content_text is not the original text, word for word. NULL: it is.
+ALTER TABLE messages ADD COLUMN stored_why text;
+-- Size and fingerprint of the original text, only when content_text is not the original.
+ALTER TABLE messages ADD COLUMN full_bytes integer;
+ALTER TABLE messages ADD COLUMN text_hash text;
+-- Rare words of the part that is left out. Only the keyword search uses them, they are never shown or sent to an AI.
+ALTER TABLE messages ADD COLUMN search_words text NOT NULL DEFAULT '';
+
+-- The stop word "a" keeps the rare words apart, so that they never match as a phrase that nobody wrote.
+ALTER TABLE messages DROP COLUMN tsv;
+ALTER TABLE messages ADD COLUMN tsv tsvector GENERATED ALWAYS AS
+  (to_tsvector('english', content_text || ' a ' || replace(search_words, ' ', ' a '))) STORED;
+CREATE INDEX messages_tsv ON messages USING gin(tsv);
+`,
+  },
 ]
 
 export async function migrate(db: Db, opts: { embeddingDim: number }): Promise<void> {

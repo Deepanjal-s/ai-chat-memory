@@ -71,7 +71,8 @@
       const role = el.getAttribute('data-message-author-role')
       if (!ROLES.has(role)) continue
       const content = el.querySelector('.markdown') || el.querySelector('.whitespace-pre-wrap') || el
-      const text = textOf(content)
+      // A picture without words keeps its place, with the same mark as in an export: the next reply belongs to it.
+      const text = textOf(content) || (role === 'user' && el.querySelector('img') ? '[Image]' : '')
       if (!text) continue
       const turn = el.closest('[data-testid^="conversation-turn"]') || el.closest('article') || el.parentElement
       messages.push({

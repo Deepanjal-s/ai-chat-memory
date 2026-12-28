@@ -4,17 +4,18 @@ import { AutoRefresh } from '@/components/AutoRefresh'
 import { UploadForm } from '@/components/UploadForm'
 import { Card, CardHeader, PageHeader, StatusBadge } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
-import { fmtBytes, fmtDateTime, fmtNum } from '@/lib/format'
+import { fmtBytes, fmtDateTime, fmtNum, fmtShare } from '@/lib/format'
 import { listBatches, recentWatchedFiles } from '@/lib/queries'
+import { storeMode } from '@/lib/settings'
 import { watcherStatus } from '@/lib/importer/watcher'
 import { Badge } from '@/components/ui'
 
-const ORIGIN_LABEL: Record<string, string> = { upload: 'Uploaded', cli: 'Command line', watch: 'Auto · Downloads' }
+const ORIGIN_LABEL: Record<string, string> = { upload: 'Uploaded', cli: 'Command line', watch: 'Auto · Downloads', again: 'Read again' }
 
 export default async function ImportPage() {
   await requirePageLogin()
   const db = await getDb()
-  const [batches, watched] = await Promise.all([listBatches(db), recentWatchedFiles(db)])
+  const [batches, watched, mode] = await Promise.all([listBatches(db), recentWatchedFiles(db), storeMode(db)])
   const watch = watcherStatus()
   const active = batches.some((b) => b.status === 'queued' || b.status === 'processing')
   return (
@@ -25,6 +26,10 @@ export default async function ImportPage() {
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-3">
           <UploadForm />
+          <p className="mt-4 text-sm text-ink-3">
+            {mode === 'essential' ? 'New imports store only the essential text of your chats.' : 'New imports store every word of your chats.'}{' '}
+            <Link className="text-accent" href="/settings#storing">Change what is stored</Link>
+          </p>
         </Card>
         <Card className="p-5 text-sm text-ink-2 lg:col-span-2">
           <h2 className="mb-2 font-semibold text-ink">How to get your export</h2>
@@ -108,6 +113,9 @@ export default async function ImportPage() {
                       <StatusBadge status={b.status} />
                       {b.status === 'processing' && (
                         <div className="mt-1 text-xs text-ink-3">{fmtNum(b.stats.conversationsInFile)} conversations read…</div>
+                      )}
+                      {b.stats.text?.mode === 'essential' && (
+                        <div className="mt-1 text-xs text-ink-3">{fmtShare(b.stats.text.storedBytes, b.stats.text.bytes)} of the text stored</div>
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtNum(b.stats.newConversations)}</td>

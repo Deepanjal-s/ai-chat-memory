@@ -10,6 +10,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { config } from '../src/lib/config'
 import { getDb } from '../src/lib/db/client'
+import { fmtBytes, fmtNum, fmtShare } from '../src/lib/format'
 import { registerUpload, runImport } from '../src/lib/importer/import'
 import { embedPendingChunks, getEmbeddingProvider } from '../src/lib/indexing/embeddings'
 
@@ -66,6 +67,11 @@ async function main() {
     r.ok
       ? `✓ Reconciliation passed: ${r.storedConversations} conversations / ${r.storedNodes} nodes stored.`
       : `⚠ Reconciliation mismatch: expected ${r.expectedConversations}/${r.expectedNodes}, stored ${r.storedConversations}/${r.storedNodes}.`,
+  )
+  const t = stats.text!
+  console.log(
+    `Text stored: ${fmtShare(t.storedBytes, t.bytes)} (${fmtBytes(t.storedBytes)} of ${fmtBytes(t.bytes)}). ` +
+      `Messages in full: ${fmtNum(t.full)}, shortened: ${fmtNum(t.shortened)}, not stored: ${fmtNum(t.skipped)}.`,
   )
 
   const provider = getEmbeddingProvider()

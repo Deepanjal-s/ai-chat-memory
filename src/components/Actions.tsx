@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import type { StoreMode } from '@/lib/settings'
 import { buttonClass } from './ui'
 
 /** A button that POSTs (or DELETEs) to an API route, shows the outcome, and refreshes the page. */
@@ -129,5 +130,51 @@ export function CaptureToggle({ enabled }: { enabled: boolean }) {
       </button>
       {error && <p className="text-sm text-bad">{error}</p>}
     </div>
+  )
+}
+
+const STORING: { mode: StoreMode; title: string; text: string }[] = [
+  { mode: 'everything', title: 'Everything', text: 'Every word of every message. This needs the most space.' },
+  {
+    mode: 'essential',
+    title: 'Only the essential',
+    text:
+      'What you write stays whole, up to 400 words. Of a long reply an outline is kept, and a few rare words for the search. ' +
+      'Small talk and repeated messages are left out.',
+  },
+]
+
+/** What is stored of a chat. Choosing changes nothing that is stored already. */
+export function StoringChoice({ mode }: { mode: StoreMode }) {
+  const router = useRouter()
+  const [chosen, setChosen] = useState(mode)
+  const [error, setError] = useState<string | null>(null)
+  const choose = async (next: StoreMode) => {
+    setChosen(next)
+    setError(null)
+    const res = await fetch('/api/settings/storing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: next }) })
+    if (!res.ok) {
+      setChosen(chosen)
+      setError((await res.json().catch(() => ({}))).error ?? 'Failed')
+    }
+    router.refresh()
+  }
+  return (
+    <fieldset className="grid gap-3 sm:grid-cols-2">
+      <legend className="sr-only">What is stored of a chat</legend>
+      {STORING.map((o) => (
+        <label
+          key={o.mode}
+          className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${chosen === o.mode ? 'border-accent bg-accent-soft' : 'border-line hover:bg-panel-2'}`}
+        >
+          <input type="radio" name="storing" className="mt-1" checked={chosen === o.mode} onChange={() => choose(o.mode)} />
+          <span>
+            <span className="block font-medium text-ink">{o.title}</span>
+            {o.text}
+          </span>
+        </label>
+      ))}
+      {error && <p className="text-sm text-bad">{error}</p>}
+    </fieldset>
   )
 }

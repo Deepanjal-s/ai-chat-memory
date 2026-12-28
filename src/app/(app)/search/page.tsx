@@ -4,7 +4,7 @@ import { Snippet } from '@/components/Snippet'
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
 import { ROLE_LABEL, fmtDate, fmtDateTime } from '@/lib/format'
-import { search } from '@/lib/search'
+import { MARK_START, search } from '@/lib/search'
 
 type SP = Promise<Record<string, string | string[] | undefined>>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? ''
@@ -35,7 +35,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
     <>
       <PageHeader
         title="Search"
-        subtitle="Searches every message you exchanged with ChatGPT. Use quotes for exact phrases and -word to exclude."
+        subtitle="Searches your stored messages with ChatGPT. Use quotes for exact phrases and -word to exclude."
       />
       <form className="mb-6 space-y-3">
         <div className="flex gap-2">
@@ -100,12 +100,16 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
                       <span className="font-medium text-ink">{h.conversationTitle}</span>
                       <Badge tone={h.role === 'user' ? 'accent' : 'neutral'}>{ROLE_LABEL[h.role ?? ''] ?? h.role ?? 'Message'}</Badge>
                       {!h.isCanonical && <Badge tone="warn" title="This text was later edited or regenerated in ChatGPT">Earlier version</Badge>}
+                      {h.isShortened && <Badge title="Only a part of this message is stored">Shortened</Badge>}
                       {h.matchedBy.includes('semantic') && !h.matchedBy.includes('keyword') && <Badge tone="ok">Similar meaning</Badge>}
                       <span className="ml-auto text-xs tabular-nums text-ink-3">{fmtDateTime(h.createdAt)}</span>
                     </div>
                     <p className="text-sm leading-relaxed text-ink-2">
                       <Snippet text={h.snippet} />
                     </p>
+                    {h.isShortened && h.matchedBy.includes('keyword') && !h.snippet.includes(MARK_START) && (
+                      <p className="mt-1 text-xs text-ink-3">Your words are in the part of this message that is not stored.</p>
+                    )}
                   </Link>
                 </Card>
               </li>

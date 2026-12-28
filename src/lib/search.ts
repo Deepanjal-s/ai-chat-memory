@@ -1,6 +1,7 @@
 import type { Db } from './db/client'
 import { record } from './ai/llm'
 import { bm25Scores } from './bm25'
+import { IS_SHORTENED } from './importer/sift'
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from './indexing/embeddings'
 import { config } from './config'
 import { MAX_TRACED_HITS, recall, step, type SpanHandle } from './trace'
@@ -23,6 +24,8 @@ export interface SearchHit {
   role: string | null
   createdAt: string | null
   isCanonical: boolean
+  /** Only a part of the message is stored, so the words that matched may not be in the snippet. */
+  isShortened: boolean
   /** Snippet with matches wrapped in \u0001 … \u0002 (render-safe markers, never HTML). */
   snippet: string
   matchedBy: ('keyword' | 'semantic')[]
@@ -235,13 +238,16 @@ async function runSearch(
         role: string | null
         created_at: Date | string | null
         is_canonical: boolean
+        is_shortened: boolean
         headline: string
       }>(
-        `SELECT m.id, m.conversation_id, c.title, m.role, m.created_at, m.is_canonical,
+        `SELECT m.id, m.conversation_id, c.title, m.role, m.created_at, m.is_canonical, ${IS_SHORTENED} AS is_shortened,
                 CASE WHEN m.tsv @@ replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery
                      THEN ts_headline('english', m.content_text,
                             replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery,
-                            'MaxFragments=2, MaxWords=35, MinWords=12, FragmentDelimiter=" … ", StartSel=${MARK_START}, StopSel=${MARK_END}')
+                            -- An answer that is stored with its question is shown whole: the matching words alone can say the opposite.
+                            CASE WHEN m.stored_why = 'answer' THEN 'HighlightAll=true' ELSE 'MaxFragments=2, MaxWords=35, MinWords=12' END
+                              || ', FragmentDelimiter=" … ", StartSel=${MARK_START}, StopSel=${MARK_END}')
                      ELSE left(m.content_text, 280) END AS headline
            FROM messages m JOIN conversations c ON c.id = m.conversation_id
           WHERE m.id = ANY($1::int[])`,
@@ -289,6 +295,7 @@ async function runSearch(
           role: d.role,
           createdAt: toIso(d.created_at),
           isCanonical: d.is_canonical,
+          isShortened: d.is_shortened,
           snippet: d.headline,
           matchedBy: [...f.matchedBy],
           score: f.score,

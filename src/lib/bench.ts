@@ -10,6 +10,7 @@ import { openDb } from './db/client'
 import { embedPendingChunks, type EmbeddingProvider } from './indexing/embeddings'
 import { registerUpload, runImport } from './importer/import'
 import { search } from './search'
+import { setSetting, type StoreMode } from './settings'
 import type { Reranker } from './rerank'
 
 export interface BenchMessage { id: string; role: string; content: string }
@@ -51,20 +52,28 @@ export function toChatGpt(session: BenchSession, index: number) {
   }
 }
 
+export interface RankedMessage {
+  id: string
+  /** The text as it is stored; with 'essential' this can be a part of the original. */
+  text: string
+}
+
 /**
  * Fresh in-memory database, each session imported as one ChatGPT conversation, then the question run
- * through `search()`. Returns benchmark message ids, best first. With a provider, chunks are embedded
+ * through `search()`. Returns the found messages, best first. With a provider, chunks are embedded
  * first and search runs as the app does with semantic search enabled.
  */
-export async function rankConversation(
+export async function rankMessages(
   conv: BenchConversation,
   workDir: string,
   provider: EmbeddingProvider | null = null,
   reranker: Reranker | null = null,
   rerankTopN = 30,
-): Promise<string[]> {
+  mode: StoreMode = 'everything',
+): Promise<RankedMessage[]> {
   const db = await openDb({ embeddingDim: provider?.dim ?? 8 })
   try {
+    await setSetting(db, 'store_mode', mode)
     const file = path.join(workDir, `${crypto.randomUUID()}.json`)
     const body = JSON.stringify(conv.sessions.map(toChatGpt))
     fs.writeFileSync(file, body)
@@ -83,15 +92,20 @@ export async function rankConversation(
     if (semanticError) throw new Error(`semantic search failed: ${semanticError}`)
     if (rerankError) throw new Error(`rerank failed: ${rerankError}`)
     if (!hits.length) return []
-    const rows = await db.query<{ id: number; node_external_id: string }>(
-      'SELECT id, node_external_id FROM messages WHERE id = ANY($1::int[])',
+    const rows = await db.query<{ db_id: number; id: string; text: string }>(
+      'SELECT id AS db_id, node_external_id AS id, content_text AS text FROM messages WHERE id = ANY($1::int[])',
       [hits.map((h) => h.messageId)],
     )
-    const ext = new Map(rows.map((r) => [r.id, r.node_external_id]))
-    return hits.map((h) => ext.get(h.messageId)).filter((x): x is string => !!x)
+    const found = new Map(rows.map((r) => [r.db_id, { id: r.id, text: r.text }]))
+    return hits.map((h) => found.get(h.messageId)).filter((x): x is RankedMessage => !!x)
   } finally {
     await db.close()
   }
+}
+
+/** Like rankMessages, but only the benchmark message ids. */
+export async function rankConversation(...args: Parameters<typeof rankMessages>): Promise<string[]> {
+  return (await rankMessages(...args)).map((m) => m.id)
 }
 
 /** Settings that change what `rankConversation` returns; saved next to a rankings file so a resume can't mix runs. */

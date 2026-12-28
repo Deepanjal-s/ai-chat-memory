@@ -44,7 +44,10 @@ them, use `TRACING=otlp` with an OpenTelemetry collector; they are sent in batch
   node -e "const {PGlite}=require('@electric-sql/pglite');const {vector}=require('@electric-sql/pglite-pgvector');const fs=require('fs');PGlite.create({dataDir:process.argv[2],loadDataDir:new Blob([fs.readFileSync(process.argv[1])]),extensions:{vector}}).then(p=>p.close())" "BACKUP.tar.gz" "DATA_DIR/pglite"
   ```
 
-- **Original exports** in `DATA_DIR/raw` are read-only and never modified. Include that folder in your backups.
+- **Original exports** in `DATA_DIR/raw` are read-only and never modified. Include that folder in your backups. With
+  "Only the essential" (Settings) this folder is the only place that has the complete text.
+- **First start after the update that adds this choice:** the messages table is written once more, because its search
+  index gets a new column. This needs free space for a second copy of that table for a short time.
 - **Restarts are safe:** imports and background jobs resume automatically, and failed jobs retry with backoff
   (Status lists failures with a Retry button).
 
