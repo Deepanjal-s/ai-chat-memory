@@ -79,6 +79,8 @@ fixed when the database is created, so changing provider later needs a fresh `DA
 npm run build && npm run start
 ```
 
+On Linux and macOS `./start-memory.sh` does both and opens the browser; it builds again only when the code changed.
+
 Open http://localhost:3000, sign in, and drop a ChatGPT export ZIP into Downloads (or upload it on **Import & sync**).
 Large exports: stop the app, then `npm run import -- "C:\path\to\export.zip"`. A database created before the
 1,500-character units keeps its old ones until `npm run embed -- --rechunk`.
