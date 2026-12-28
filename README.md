@@ -105,7 +105,7 @@ Most of a chat history is long replies. In **Settings** you choose what imports 
   its larger test, with 359 other LongMemEval questions, the rule stores 35.7% of the text, and the answer is still in it
   for 94.2% of the questions.
 
-Measured on 2026-12-24 with the 36-question LongMemEval slice in `tests/fixtures`, keyword search, no AI. Size: all its
+Measured on 2026-12-28 with the 36-question LongMemEval slice in `tests/fixtures`, keyword search, no AI. Size: all its
 sessions imported as one export (340 conversations, 3,459 messages, 3.6 MB of text).
 
 | | Everything | Only the essential |
@@ -139,7 +139,7 @@ invented data from `scripts/make-demo-export.ts` with keyword search and no AI.
 
 ## How it's tested
 
-CI runs `npm run typecheck` and `npm test` (more than 180 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
+CI runs `npm run typecheck` and `npm test` (more than 230 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
 LongMemEval slice (6 per question type, with distractor sessions) through the real import and search, and fails if
 recall at 4,000 tokens drops more than one question below the recorded level or stops beating recency (32/36 any, 28/36 all evidence;
 newest-first gets 13/36 and 6/36). `tests/retrieval-essential.test.ts` does the same with only the essential text stored

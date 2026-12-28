@@ -13,7 +13,7 @@ import { packBudget, rankMessages, type BenchConversation, type RankedMessage } 
 interface FixtureConversation extends BenchConversation { evidence_groups: string[][] }
 
 const BUDGET = 4000
-// Measured 2026-12-24: any-evidence 31/36, all-evidence 31/36 (everything stored: 32/36 and 28/36). Floors sit one question below.
+// Measured 2026-12-28: any-evidence 31/36, all-evidence 31/36 (everything stored: 32/36 and 28/36). Floors sit one question below.
 const FLOOR = { any: 30, all: 30 }
 
 const file = (name: string) => fs.readFileSync(path.join(import.meta.dirname, 'fixtures', name))
