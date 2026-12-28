@@ -38,9 +38,14 @@ Part A is for whoever installs it (you or IT). Part B is for the director, day t
 3. Click the link to download the ZIP into the **Downloads** folder. **That's all.** The app detects it within 30
    seconds, imports it, and starts organising it.
 4. Check progress on **Import & sync** in the app. Each import shows a "Reconciliation passed" check confirming every
-   message was stored.
+   message was read, and how much of the text is stored.
 
 Repeat about once a month; the dashboard reminds you after 30 days. Re-importing never creates duplicates.
+
+**To save space:** open **Settings → What is stored of your chats** and choose **Only the essential**. What you write stays
+(up to 400 words per message), long replies become a short outline, and small talk is left out. Your export files stay
+complete, and you can change back at any time. Chats that are stored already stay as they are until you press
+**Store them this way too**.
 
 ### Step 3 — Live capture in the browser (optional)
 
@@ -116,7 +121,7 @@ Open it from the desktop shortcut (it runs at `http://localhost:3000`) and sign 
 | **Search** | Find exact words or names across all conversations. Use quotes for phrases, and `-word` to exclude a word. Filters: dates, who said it, and edited versions. |
 | **Projects & topics** | Every project, company, person and technology found in your chats. A project page shows its timeline, decisions, requirements, open tasks, problems, and what changed over time. |
 | **Decisions & tasks** | One list of every decision, task, requirement, problem and idea, newest first, each linked to its source. |
-| **Conversations** | Read any past conversation exactly as it was, including earlier edited versions, with a summary, extracted points and related conversations alongside. |
+| **Conversations** | Read any past conversation exactly as it was, including earlier edited versions, with a summary, extracted points and related conversations alongside. With "Only the essential", a line under a message says if it is shortened or not stored, and why. |
 | **Documents** | Create a project report, technical document, decision record, requirements document, pending-task report or timeline as **PDF, Word or Markdown**. Pick a project (or type a subject), choose the type, click **Generate**, and download when ready. Every point is numbered and listed under "Sources". |
 | **Import & sync** | Drop an export here manually if you ever need to, and see the import history. |
 | **Status** | Whether everything is up to date, plus any problems. |

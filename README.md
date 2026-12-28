@@ -41,6 +41,7 @@ flowchart LR
 ```
 
 - **Archive:** every message version is stored; original exports are kept read-only; nothing is deleted.
+- **Your choice what is stored:** everything (default), or [only the essential text](#what-is-stored-of-a-chat).
 - **Knowledge:** summaries, projects, decisions and tasks, each with a word-for-word quote that a plain text check
   (not AI) verifies against the source message.
 - **Answers and documents:** cited answers (citations to sources that don't exist are removed), plus PDF/DOCX/Markdown
@@ -85,6 +86,44 @@ Large exports: stop the app, then `npm run import -- "C:\path\to\export.zip"`. A
 Server deployment (`docker compose up -d --build`: PostgreSQL 17 + pgvector), the browser extension, backups and
 day-to-day use: [GUIDE.md](GUIDE.md) and [OPERATIONS.md](OPERATIONS.md).
 
+## What is stored of a chat
+
+Most of a chat history is long replies. In **Settings** you choose what imports and live captures store:
+
+| | Everything (default) | Only the essential |
+|---|---|---|
+| What you write | every word | up to 400 words |
+| Your short answer to a question | your words | with the question: "(Are you allergic to nuts?) Yes" |
+| A reply of ChatGPT | every word | up to 25 words whole; of a longer one an outline, and up to 25 rare words that only the search uses |
+| Small talk, or a message you sent twice | every word | nothing |
+
+- The export files in `DATA_DIR/raw` stay complete, so you can change back at any time. Live captures are the exception:
+  what they leave out is in no file until your next export.
+- A new choice counts for new conversations and for those with new messages. All others stay as they are until you press
+  the button in Settings, which reads your export files again.
+- The rule is `src/lib/importer/sift.ts`. It is the one of [threadrecall](https://github.com/Deepanjal-s/threadrecall). In
+  its larger test, with 359 other LongMemEval questions, the rule stores 35.7% of the text, and the answer is still in it
+  for 94.2% of the questions.
+
+Measured on 2026-12-24 with the 36-question LongMemEval slice in `tests/fixtures`, keyword search, no AI. Size: all its
+sessions imported as one export (340 conversations, 3,459 messages, 3.6 MB of text).
+
+| | Everything | Only the essential |
+|---|---:|---:|
+| Text stored | 3.6 MB | 1.25 MB (35%) |
+| Database after the import | 30.5 MB | 18.1 MB |
+| of that, an empty database | 9.1 MB | 9.1 MB |
+| Search units (each gets one embedding, if you use them) | 4,690 | 1,789 |
+| All evidence in 500 tokens | 25/36 | 24/36 |
+| All evidence in 1,000 tokens | 26/36 | 29/36 |
+| All evidence in 4,000 tokens | 28/36 | 31/36 |
+| Any evidence in 4,000 tokens | 32/36 | 31/36 |
+
+A shortened message counts as evidence only if at least 80% of the words of the known answer that it had are still
+stored. More messages fit into the same prompt, which helps when an answer needs several of them. The loss is in
+questions about ChatGPT's own words: at 4,000 tokens it is worse on 2 of those and better on 5 others. 36 questions are
+few, so small differences say little.
+
 ## Tracing a recall
 
 With `TRACING=local`, the Traces page (linked from Status) shows every search, question and document step by step: how
@@ -100,10 +139,11 @@ invented data from `scripts/make-demo-export.ts` with keyword search and no AI.
 
 ## How it's tested
 
-CI runs `npm run typecheck` and `npm test` (more than 130 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
+CI runs `npm run typecheck` and `npm test` (more than 180 tests) on every push to `main` and every pull request. `tests/retrieval.test.ts` sends a 36-question
 LongMemEval slice (6 per question type, with distractor sessions) through the real import and search, and fails if
 recall at 4,000 tokens drops more than one question below the recorded level or stops beating recency (32/36 any, 28/36 all evidence;
-newest-first gets 13/36 and 6/36). Full-size runs: `npx tsx scripts/bench-rankings.ts` (add `--rerank` / `--embed`)
+newest-first gets 13/36 and 6/36). `tests/retrieval-essential.test.ts` does the same with only the essential text stored
+(31/36 and 31/36). Full-size runs: `npx tsx scripts/bench-rankings.ts` (add `--rerank` / `--embed`)
 fed to memory-recall-bench.
 
 ## Security

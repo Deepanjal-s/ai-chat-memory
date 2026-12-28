@@ -27,7 +27,8 @@ Reading the ten requirement chunks together, the system is four things stacked o
 The hard, non-negotiable constraint running through all of them is **traceability**: every
 answer, extracted fact, and document sentence must point back to a specific message in a
 specific conversation, and that message must exist unmodified in the archive. The architecture
-below is built around that constraint rather than around a chatbot.
+below is built around that constraint rather than around a chatbot. With "Only the essential"
+(section 4a) the database holds a shorter text, and the unmodified message is in the export file.
 
 ## 2. The ChatGPT data access reality (important)
 
@@ -54,7 +55,8 @@ that captures new conversations as they happen can reduce the manual step.
 - Nodes include system/tool messages, hidden nodes, multimodal parts (images, files, code
   execution output), and model metadata.
 
-The importer stores **all nodes**, and marks the `current_node` path as the canonical thread.
+The importer stores **all nodes** (with "Only the essential" some of them without text, section 4a),
+and marks the `current_node` path as the canonical thread.
 Abandoned branches are kept (they can contain earlier versions of a requirement) but are
 retrieved with lower weight and labeled as "edited/regenerated branch".
 
@@ -147,9 +149,27 @@ Key integrity rules enforced in the schema:
 
 - `UNIQUE(source_id, external_id)` on conversations and `UNIQUE(conversation_id, external_node_id)`
   on messages → **re-imports can never duplicate**.
-- Raw JSON is append-only per version → **the original can always be verified**.
+- Raw JSON is append-only per version → **the original can always be verified**. With "Only the
+  essential" the export file holds it instead of the database.
 - A knowledge item without an `evidence` row is rejected at write time → **no unsupported facts
   enter the knowledge base**.
+
+## 4a. What is stored of a chat
+
+The setting `store_mode` has two values. `everything` is the default and stores every word.
+`essential` stores what `src/lib/importer/sift.ts` decides:
+
+- Every message keeps its row, its place and its links. Only the text columns differ:
+  `content_text` is the stored text, `stored_why` the reason, `full_bytes` and `text_hash` belong to
+  the original. The hash lets a live capture recognise a message that is stored shortened.
+- `search_words` holds up to 25 rare words of the part that is left out. Only the keyword index uses
+  them. They are never shown, embedded or sent to an AI.
+- The JSON copy in `conversation_versions` is left out. "Original JSON" reads the conversation from
+  the export file in `DATA_DIR/raw`.
+- Chunks, embeddings, summaries and quotes are made from the stored text.
+- `conversations.store_mode` records how a conversation is stored. An import never rewrites a
+  conversation that did not change. The button in Settings does it: it reads all export files again
+  in their first order, replaces the text columns and gives the free space back (`VACUUM FULL`).
 
 ## 5. Pipeline 1 — Import & integrity
 
@@ -287,7 +307,7 @@ without a way to click through to the original message.
 
 | Risk named in requirements | Safeguard |
 |---|---|
-| Losing messages during import | Node-level storage, reconciliation counts, append-only raw JSON |
+| Losing messages during import | Node-level storage, reconciliation counts, append-only raw JSON (or the export file, section 4a) |
 | Duplicating conversations | Unique keys on external IDs + content hashes; idempotent imports |
 | Mixing unrelated projects | Entity resolution with review queue; retrieval filters by entity |
 | Suggestions treated as decisions | Explicit status field, conservative defaulting, UI labels |
