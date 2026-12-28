@@ -4,7 +4,7 @@ import { requirePageLogin } from '@/lib/auth'
 import { Markdown } from '@/components/Markdown'
 import { Badge, Card, PageHeader, buttonClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
-import { ROLE_LABEL, fmtDate, fmtDateTime, fmtNum } from '@/lib/format'
+import { STORED_WHY, ROLE_LABEL, fmtDate, fmtDateTime, fmtNum } from '@/lib/format'
 import { getConversation, type ReaderMessage } from '@/lib/queries'
 import { conversationKnowledge } from '@/lib/knowledge/queries'
 import { ItemList } from '@/components/ItemList'
@@ -54,6 +54,11 @@ export default async function ConversationPage({ params, searchParams }: { param
         {c.branchCount > 0 && <Badge tone="accent">{c.branchCount} edited/regenerated point{c.branchCount === 1 ? '' : 's'}</Badge>}
         {c.missing && <Badge tone="warn">Not in latest export — possibly deleted in ChatGPT</Badge>}
         {c.isArchived && <Badge>Archived in ChatGPT</Badge>}
+        {c.storeMode === 'essential' && (
+          <Badge title={c.versions.length ? 'The complete text is in your export file. “Original JSON” reads it from there.' : 'The complete text comes with your next export.'}>
+            Only the essential text is stored
+          </Badge>
+        )}
         {c.versions.length ? (
           <Badge title={c.versions.map((v) => `v${v.version} · import #${v.batchId} · ${fmtDate(v.createdAt)}`).join('\n')}>
             Export version {c.version} · {c.versions.length} stored
@@ -169,7 +174,13 @@ function MessageCard({ m, alt = false }: { m: ReaderMessage; alt?: boolean }) {
           {attachments.map((a, i) => <Badge key={i}>📎 {a.name ?? 'attachment'}</Badge>)}
         </div>
       )}
-      {m.text.trim() ? <Markdown text={m.text} /> : <p className="text-sm italic text-ink-3">(no text content)</p>}
+      {m.text.trim() ? (
+        // The lines of an outline are not Markdown paragraphs: keep every one on its own line.
+        <Markdown text={m.storedWhy === 'gist' ? m.text.replaceAll('\n', '  \n') : m.text} />
+      ) : (
+        <p className="text-sm italic text-ink-3">{m.storedWhy ? STORED_WHY[m.storedWhy] : '(no text content)'}</p>
+      )}
+      {m.storedWhy && m.text.trim() && <p className="mt-2 text-xs text-ink-3">{STORED_WHY[m.storedWhy]}</p>}
     </Card>
   )
 }

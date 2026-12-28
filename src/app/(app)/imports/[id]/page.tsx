@@ -4,8 +4,9 @@ import { requirePageLogin } from '@/lib/auth'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { RetryButton } from '@/components/RetryButton'
 import { Badge, Card, CardHeader, PageHeader, Stat, StatusBadge } from '@/components/ui'
+import { config } from '@/lib/config'
 import { getDb } from '@/lib/db/client'
-import { fmtBytes, fmtDateTime, fmtNum } from '@/lib/format'
+import { fmtBytes, fmtDateTime, fmtNum, fmtShare } from '@/lib/format'
 import { getBatch } from '@/lib/queries'
 
 export default async function ImportDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -50,7 +51,7 @@ export default async function ImportDetailPage({ params }: { params: Promise<{ i
           <p className="text-ink-2">
             Expected {fmtNum(r.expectedConversations)} conversations and {fmtNum(r.expectedNodes)} message nodes from this file; the archive
             holds {fmtNum(r.storedConversations)} and {fmtNum(r.storedNodes)}.
-            {r.ok ? ' Every message in the export is stored.' : ' See the issues below.'}
+            {!r.ok ? ' See the issues below.' : s.text?.mode === 'essential' ? ' Every message in the export was read.' : ' Every message in the export is stored.'}
           </p>
         </Card>
       )}
@@ -59,8 +60,26 @@ export default async function ImportDetailPage({ params }: { params: Promise<{ i
         <Stat label="In file" value={fmtNum(s.conversationsInFile)} hint={`${fmtNum(s.nodesInFile)} message nodes`} />
         <Stat label="New" value={fmtNum(s.newConversations)} hint={`${fmtNum(s.messagesAdded)} messages added`} />
         <Stat label="Updated" value={fmtNum(s.updatedConversations)} hint={`${fmtNum(s.messagesChanged)} messages changed`} />
-        <Stat label="Unchanged" value={fmtNum(s.unchangedConversations)} hint="Skipped, already up to date" />
+        <Stat label="Unchanged" value={fmtNum(s.unchangedConversations)} hint={s.storedAgain ? `${fmtNum(s.storedAgain)} now stored the way you chose` : 'Skipped, already up to date'} />
       </div>
+
+      {s.text && (
+        <>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-3">What is stored of the text</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Text stored" value={fmtShare(s.text.storedBytes, s.text.bytes)} hint={`${fmtBytes(s.text.storedBytes)} of ${fmtBytes(s.text.bytes)}`} />
+            <Stat label="In full" value={fmtNum(s.text.full)} hint="messages" />
+            <Stat label="Shortened" value={fmtNum(s.text.shortened)} hint="Long replies, very long messages" />
+            <Stat label="Not stored" value={fmtNum(s.text.skipped)} hint="Small talk, sent twice" />
+          </div>
+          <p className="mb-6 mt-2 text-sm text-ink-3">
+            {s.text.mode === 'essential' ? 'You chose to store only the essential text.' : 'You chose to store everything.'}
+            {s.unchangedConversations! > (s.storedAgain ?? 0) && ' Unchanged conversations stay as they were stored before.'} The complete text is in
+            your export file in <code className="break-all">{config.rawDir}</code>.{' '}
+            <Link className="text-accent" href="/settings#storing">Change what is stored</Link>
+          </p>
+        </>
+      )}
 
       <Card className="mb-6">
         <CardHeader title="Details" />

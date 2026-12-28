@@ -1,20 +1,78 @@
+import Link from 'next/link'
 import { requirePageLogin } from '@/lib/auth'
-import { ActionButton, CaptureToggle, TokenCreator } from '@/components/Actions'
+import { ActionButton, CaptureToggle, StoringChoice, TokenCreator } from '@/components/Actions'
+import { AutoRefresh } from '@/components/AutoRefresh'
 import { Badge, Card, CardHeader, PageHeader } from '@/components/ui'
 import { aiDescription } from '@/lib/ai/llm'
 import { config } from '@/lib/config'
 import { getDb } from '@/lib/db/client'
-import { fmtDateTime } from '@/lib/format'
+import { fmtDateTime, fmtNum } from '@/lib/format'
+import { storedOtherWay } from '@/lib/queries'
+import { storeMode } from '@/lib/settings'
 import { captureStatus } from '@/lib/status'
 
 export default async function SettingsPage() {
   await requirePageLogin()
-  const capture = await captureStatus(await getDb())
+  const db = await getDb()
+  const [capture, mode] = await Promise.all([captureStatus(db), storeMode(db)])
+  const other = await storedOtherWay(db, mode)
   const ai = aiDescription()
   return (
     <>
-      <PageHeader title="Settings" subtitle="Automatic capture, connected browsers, and where your data may be sent." />
+      <AutoRefresh active={other.importing} />
+      <PageHeader title="Settings" subtitle="What is stored, automatic capture, connected browsers, and where your data may be sent." />
       <div className="grid gap-6 lg:grid-cols-2">
+        <div id="storing" className="scroll-mt-20 lg:col-span-2">
+          <Card>
+            <CardHeader title="What is stored of your chats" />
+            <div className="space-y-4 p-4 text-sm text-ink-2">
+              <StoringChoice mode={mode} />
+              <p>
+                Your choice counts from now on, for new conversations and for those that have new messages. All others stay as they are
+                {other.conversations > 0 ? ' until you press the button below' : ''}.
+              </p>
+              <p>
+                Your export files stay complete in <code className="break-all">{config.rawDir}</code>, so nothing is lost and you can change back at
+                any time. Live captures are the exception: what they leave out is in no file until your next export.
+              </p>
+              <p>
+                In a test with 359 questions about long chat histories, “Only the essential” stored 36% of the text, and the answer was still in it
+                for 94% of the questions. In this app, 340 test chats took 9 MB in the database instead of 21 MB. It is weaker when you look for the
+                exact words of a ChatGPT reply.
+              </p>
+              {other.importing ? (
+                <p>
+                  An import is running. <Link className="text-accent" href="/import">See its progress</Link>
+                </p>
+              ) : (
+                other.conversations > 0 && (
+                  <div className="space-y-3 rounded-lg border border-line p-3">
+                    <p>
+                      <b className="text-ink">
+                        {other.conversations === 1 ? '1 conversation is' : `${fmtNum(other.conversations)} conversations are`} still stored the other
+                        way.
+                      </b>{' '}
+                      This button reads your export files again, which can take some minutes. Summaries, decisions and tasks are then taken from
+                      the newly stored text.
+                    </p>
+                    <ActionButton
+                      url="/api/settings/storing"
+                      body={{ mode, again: true }}
+                      label="Store them this way too"
+                      busyLabel="Starting…"
+                      confirm={
+                        mode === 'essential'
+                          ? 'Shorten the stored text of these conversations now? The complete text stays in your export files.'
+                          : undefined
+                      }
+                    />
+                  </div>
+                )
+              )}
+            </div>
+          </Card>
+        </div>
+
         <Card className="lg:col-span-2">
           <CardHeader title="Live capture from ChatGPT in your browser" action={<Badge tone={capture.enabled ? 'ok' : 'neutral'}>{capture.enabled ? 'On' : 'Off'}</Badge>} />
           <div className="space-y-4 p-4 text-sm text-ink-2">
