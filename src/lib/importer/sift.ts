@@ -43,9 +43,34 @@ const POLITE = new Set(
 )
 const ORDER = new Set('yes yeah yep yup no nope sure continue go on ahead more next again please pls plz'.split(' '))
 const FILL = new Set('you u good so much very a lot that s it is the this right correct exactly done re'.split(' '))
-/** Offers such as "Would you like a table?" ask nothing about the person. */
-const OFFER =
-  /^["“”']|\b(?:i|me|my|would you like|do you want|want to|is there anything|any (?:\w+ )?questions|(?:assist|help) you|that sound|make sense|ready)\b/i
+/** What an offer goes on with: "Do you want to see an example?" */
+const GO_ON =
+  'to (?:see|know|hear|try|start|begin|continue|proceed|explore|dive|read|add|discuss|talk|practi[cs]e|look|keep going|move on|do (?:it|this|that)|go (?:on|over|through|deeper|further)|learn (?:more|how|about))'
+/** "Which one would you like?" asks for a fact. */
+const NOT_WHICH = String.raw`^(?!.*\b(?:what|which|who|where|when|how)\b[^,]*\b(?:would you like|do you want)\b)`
+/** A question of the AI that offers something or only keeps the chat going. A yes to it says nothing about the person. */
+const OFFER = new RegExp(
+  [
+    String.raw`^["“”']|\b(?:shall|should|can|could|may|might|did|do|have|am) (?:i|we)\b(?! (?:call you|ask|know)\b)|\b(?:if|rather) i\b`,
+    String.raw`\b(?:like|want|need|prefer|let) (?:me|us)\b|\bhow about (?:i|we|an?|some)\b|\bwould (?:it|this|that|an?) (?:\w+ )*(?:help|helpful|useful)\b`,
+    String.raw`\b(?:is there (?:any|some)thing|anything else|any (?:\w+ )?questions|(?:that|this|it) sound|sounds? good|make sense)\b`,
+    String.raw`\bready(?: to go)?\?|\bready (?:${GO_ON}|for (?:the next|more|another|part|step))\b`,
+    String.raw`${NOT_WHICH}.*(?:\bwould you (?:\w+ )?like\b|\bwould you be interested\b|(?:\bdo you (?:\w+ )?|^|[,;:] |\bor )(?:want (?:an?|the|this|that|it|these|some|any|more|another|help|examples|details|tips|ideas|${GO_ON})|need (?:more|another|help))\b)`,
+  ].join('|'),
+  'i',
+)
+/** An offer without a question mark: after "Do you smoke? I can make a plan." a yes can mean the plan. */
+const OFFER_AFTER =
+  /\b(?:i|we)(?: can| could| will| would|[’']ll|[’']d)\b|\blet me\b|\bif you(?:[’']d| would)? (?:like|want|wish|prefer)\b|\bwant me\b|\bwould you like\b/i
+/** But "If not, I can ..." depends on the answer, so a plain yes still belongs to the question. "Yes please" does not. */
+const CONDITION = /^if (?!you(?:[’']d| would)? (?:like|want|wish|prefer)\b)/i
+const YES_OR_NO = /^(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|please|pls|plz)\b/i
+const AGREES = /\b(?:please|pls|plz|sure|ok|okay)\b/i
+/** "Continue" and "next" ask for more and answer nothing. */
+const REQUEST =
+  /^(?:please|pls|plz)\W*$|^(?:(?:yes|yeah|yep|yup|no|nope|sure|ok|okay|please|pls|plz|and|now)\W+)*(?:(?:continue|proceed|carry on|keep going|go ahead|(?:tell|show|give) me|explain)\b|(?:next(?: (?:one|question|step|part|topic|page|section|point))?|(?:some |once |one )?more(?: (?:details|examples|info|information))?|again|go (?:on|for it)|do (?:it|that|so))\W*(?:please|pls|plz|thanks|thank you)?\W*$)/i
+/** "If yes, ..." at the end of a reply. */
+const IF_LINE = /^if\b(?!.*\?)/i
 const LIST_ITEM = /^(?:[-*•]|\d+[.)])\s+(.*)/
 const SENTENCE_END = /(?<=[.!?])\s+/
 const SUFFIXES = ['ingly', 'edly', 'ing', 'ed', 'es', 's', 'ly']
@@ -81,16 +106,27 @@ function isPolite(text: string): boolean {
   return isSmallTalk(text) && all.some((w) => POLITE.has(w)) && !all.some((w) => ORDER.has(w))
 }
 
-/** The questions about the person at the end of a reply. */
-const questions = (reply: string) =>
-  reply
-    .trim()
-    .split(/\s*\n\s*/)
-    .slice(-3)
-    .flatMap((line) => line.replace(LIST_ITEM, '$1').split(SENTENCE_END))
-    .filter((s) => s.endsWith('?') && count(s) <= MAX.question && !OFFER.test(s))
-    .slice(-3)
-    .join(' ')
+/** The last question of a reply and up to two before it, if a short answer can only belong to them. */
+function questions(reply: string, answer: string): string {
+  if (REQUEST.test(answer)) return ''
+  const lines = reply.trim().split(/\s*\n\s*/).map((line) => line.replace(LIST_ITEM, '$1'))
+  // The last three lines, and "If yes, ..." does not count.
+  let from = lines.length
+  for (let counted = 0; from > 0 && counted < 3; ) if (!IF_LINE.test(lines[--from])) counted++
+  const asked: string[] = []
+  const after: string[] = []
+  for (const s of lines.slice(from).flatMap((line) => line.split(SENTENCE_END)).reverse()) {
+    if (!/[?？؟]/.test(s)) {
+      if (asked.length === 0) after.push(s)
+      continue
+    }
+    // What stands before such a question is not what the person answers.
+    if (asked.length === 3 || !s.endsWith('?') || count(s) > MAX.question || OFFER.test(s)) break
+    asked.unshift(s)
+  }
+  const meansOffer = (s: string) => OFFER_AFTER.test(s) && (AGREES.test(answer) || !CONDITION.test(s))
+  return YES_OR_NO.test(answer) && after.some(meansOffer) ? '' : asked.join(' ')
+}
 
 /** The first sentence of a reply, then the first words of every list item, heading and piece of code. */
 function outline(text: string): string {
@@ -125,7 +161,7 @@ function decide(role: string | null, text: string, before: ChatMessage['before']
   const skip = { how: 'skip' as const, why: 'small' as const, kept: '' }
   if (role === 'user') {
     const answers = before && before.role !== 'user' && !isPolite(text) && !text.endsWith('?') && count(text) <= MAX.answer
-    const asked = answers ? questions(before.text) : ''
+    const asked = answers ? questions(before.text, text) : ''
     if (asked) return { how: 'full', why: 'answer', kept: `(${asked}) ${text}` }
     if (isSmallTalk(text)) return skip
     const kept = head(text, MAX.mine)

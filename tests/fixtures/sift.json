@@ -96,20 +96,248 @@
   {"role":"assistant","text":"一二三 四五六。 これは長い文章です。\n- 項目その一は 六つ の 単語 より 長い です よ ね","how":"full","kept":"一二三 四五六。 これは長い文章です。\n- 項目その一は 六つ の 単語 より 長い です よ ね","keywords":[]}
 ],
 [
+  {"role":"assistant","text":"Before I suggest a recipe, are you allergic to any nuts?","how":"full","kept":"Before I suggest a recipe, are you allergic to any nuts?","keywords":[]},
+  {"role":"user","text":"Yes","how":"full","kept":"(Before I suggest a recipe, are you allergic to any nuts?) Yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Can you tell me if you have diabetes?","how":"full","kept":"Can you tell me if you have diabetes?","keywords":[]},
+  {"role":"user","text":"yes","how":"full","kept":"(Can you tell me if you have diabetes?) yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Tell me, do you smoke?","how":"full","kept":"Tell me, do you smoke?","keywords":[]},
+  {"role":"user","text":"no","how":"full","kept":"(Tell me, do you smoke?) no","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you want children?","how":"full","kept":"Do you want children?","keywords":[]},
+  {"role":"user","text":"Yes","how":"full","kept":"(Do you want children?) Yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you want vegetarian food on the train?","how":"full","kept":"Do you want vegetarian food on the train?","keywords":[]},
+  {"role":"user","text":"yes please","how":"full","kept":"(Do you want vegetarian food on the train?) yes please","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Are you ready to move to Pune for the job?","how":"full","kept":"Are you ready to move to Pune for the job?","keywords":[]},
+  {"role":"user","text":"yes","how":"full","kept":"(Are you ready to move to Pune for the job?) yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Can I ask if you smoke?","how":"full","kept":"Can I ask if you smoke?","keywords":[]},
+  {"role":"user","text":"no","how":"full","kept":"(Can I ask if you smoke?) no","keywords":[]}
+],
+[
+  {"role":"assistant","text":"What should I call you?","how":"full","kept":"What should I call you?","keywords":[]},
+  {"role":"user","text":"Asha","how":"full","kept":"(What should I call you?) Asha","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Is this for my records or for yours?","how":"full","kept":"Is this for my records or for yours?","keywords":[]},
+  {"role":"user","text":"for mine","how":"full","kept":"(Is this for my records or for yours?) for mine","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you want to move abroad?","how":"full","kept":"Do you want to move abroad?","keywords":[]},
+  {"role":"user","text":"no","how":"full","kept":"(Do you want to move abroad?) no","keywords":[]}
+],
+[
+  {"role":"assistant","text":"What would you like to drink in the morning?","how":"full","kept":"What would you like to drink in the morning?","keywords":[]},
+  {"role":"user","text":"tea","how":"full","kept":"(What would you like to drink in the morning?) tea","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Are you under 18 (or over 65) and alone at home?","how":"full","kept":"Are you under 18 (or over 65) and alone at home?","keywords":[]},
+  {"role":"user","text":"yes","how":"full","kept":"(Are you under 18 (or over 65) and alone at home?) yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Would you like a table? Do you smoke?","how":"full","kept":"Would you like a table? Do you smoke?","keywords":[]},
+  {"role":"user","text":"no","how":"full","kept":"(Do you smoke?) no","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you run more or less than 5 km?","how":"full","kept":"Do you run more or less than 5 km?","keywords":[]},
+  {"role":"user","text":"more than 5","how":"full","kept":"(Do you run more or less than 5 km?) more than 5","keywords":[]}
+],
+[
+  {"role":"assistant","text":"When is the exam?","how":"full","kept":"When is the exam?","keywords":[]},
+  {"role":"user","text":"next week","how":"full","kept":"(When is the exam?) next week","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you have diabetes?\nIf yes, eat less sugar.\nIf no, eat what you like.\nAsk a doctor if you are not sure.","how":"full","kept":"Do you have diabetes?\nIf yes, eat less sugar.\nIf no, eat what you like.\nAsk a doctor if you are not sure.","keywords":[]},
+  {"role":"user","text":"yes","how":"full","kept":"(Do you have diabetes?) yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you have diabetes? If not, I can add a dessert.","how":"full","kept":"Do you have diabetes? If not, I can add a dessert.","keywords":[]},
+  {"role":"user","text":"yes","how":"full","kept":"(Do you have diabetes?) yes","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Do you drink? Do you sleep well? Do you run?","how":"full","kept":"Do you smoke? Do you drink? Do you sleep well? Do you run?","keywords":[]},
+  {"role":"user","text":"no","how":"full","kept":"(Do you drink? Do you sleep well? Do you run?) no","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Which knee hurts? I can then say more.","how":"full","kept":"Which knee hurts? I can then say more.","keywords":[]},
+  {"role":"user","text":"the left","how":"full","kept":"(Which knee hurts?) the left","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you have diabetes? If not, I can add a dessert. Would you like me to do that?","how":"full","kept":"Do you have diabetes? If not, I can add a dessert. Would you like me to do that?","keywords":[]},
+  {"role":"user","text":"Yes please","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Are you pregnant? If not, would you like the stronger tablet?","how":"full","kept":"Are you pregnant? If not, would you like the stronger tablet?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you have diabetes? If not, I can add a dessert.","how":"full","kept":"Do you have diabetes? If not, I can add a dessert.","keywords":[]},
+  {"role":"user","text":"yes please","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? I can make a plan for you.","how":"full","kept":"Do you smoke? I can make a plan for you.","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Let me know if you want a plan.","how":"full","kept":"Do you smoke? Let me know if you want a plan.","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Do you want me to add a list?","how":"full","kept":"Do you smoke? Do you want me to add a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Shall I go on?","how":"full","kept":"Do you smoke? Shall I go on?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Should I add a list?","how":"full","kept":"Do you smoke? Should I add a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Can I show you a list?","how":"full","kept":"Do you smoke? Can I show you a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Want me to add a list?","how":"full","kept":"Do you smoke? Want me to add a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Want to see a list?","how":"full","kept":"Do you smoke? Want to see a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Do you want a list?","how":"full","kept":"Do you smoke? Do you want a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Do you want to see a list?","how":"full","kept":"Do you smoke? Do you want to see a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Would you still like a list?","how":"full","kept":"Do you smoke? Would you still like a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Would it help if I add a list?","how":"full","kept":"Do you smoke? Would it help if I add a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Now that you know how it works, would you like a list?","how":"full","kept":"Do you smoke? Now that you know how it works, would you like a list?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Are you ready to start?","how":"full","kept":"Do you smoke? Are you ready to start?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Ready?","how":"full","kept":"Do you smoke? Ready?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Is there anything else?","how":"full","kept":"Do you smoke? Is there anything else?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Does that sound good?","how":"full","kept":"Do you smoke? Does that sound good?","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Would you like a list? 😊","how":"full","kept":"Do you smoke? Would you like a list? 😊","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? (Would you like a list?)","how":"full","kept":"Do you smoke? (Would you like a list?)","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? “Is it red?”","how":"full","kept":"Do you smoke? “Is it red?”","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke? Do you know word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29?","how":"short","kept":"Do you smoke?","keywords":["word10","word11","word12","word13","word14","word15","word16","word17","word18"]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?\nI ask for the plan.\nIt will be short.\nTake your time.","how":"full","kept":"Do you smoke?\nI ask for the plan.\nIt will be short.\nTake your time.","keywords":[]},
+  {"role":"user","text":"yes","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"continue","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"next","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"more","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"go on","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"Yes, go on","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"ok next","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"go ahead","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"continue please","how":"skip","kept":"","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"keep going","how":"full","kept":"keep going","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"next question","how":"full","kept":"next question","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"tell me more","how":"full","kept":"tell me more","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"do it","how":"full","kept":"do it","keywords":[]}
+],
+[
+  {"role":"assistant","text":"Do you smoke?","how":"full","kept":"Do you smoke?","keywords":[]},
+  {"role":"user","text":"please","how":"skip","kept":"","keywords":[]}
+],
+[
   {"role":"user","text":"My laptop has 8 GB of RAM and it freezes every time I start Docker and the browser together. Is it worth adding more?","how":"full","kept":"My laptop has 8 GB of RAM and it freezes every time I start Docker and the browser together. Is it worth adding more?","keywords":[]},
   {"role":"assistant","text":"Yes, more memory will help the most here. Docker, a browser and an editor easily need more than 8 GB together, and then the system starts to use the slow disk instead.\n\nHere is what to check before you buy:\n1. Number of slots - many thin laptops have one free slot and one stick that is soldered to the board. The manual of the maker tells you which case you have, and with one soldered stick alone there is nothing you can add\n2. Memory type - DDR4 and DDR5 do not fit into the same slot, so look at the exact model name. The notch sits at a different place, and a stick that needs force is the wrong one\n3. Maximum size - the maker's page lists how much the board can use. Some boards take 32 GB, some stop at 16 GB, and more than that is simply not seen by the system\n4. Speed - a faster stick runs at the speed of the slower one, so do not pay extra for it. For your work the amount matters far more than the speed\n5. Warranty - some makers let you open the lid yourself, others do not. If you are not sure, let a service shop put it in, it takes them ten minutes\n\nUntil then you can limit Docker to 3 GB in its settings and close tabs that you do not need.","how":"short","kept":"Yes, more memory will help the most here.\nHere is what to check before…\nNumber of slots - many thin…\nMemory type - DDR4 and DDR5…\nMaximum size - the maker's page…\nSpeed - a faster stick runs…\nWarranty - some makers let you…","keywords":["soldered","laptops","service","amount","boards","editor","manual","slower","board","force","limit","lists","model","notch","disk","seen","sits","tabs","fit","pay","different","yourself","easily","others","simply"]},
   {"role":"user","text":"I can spend about 4000 rupees. I'll add one 8 GB stick first and see.","how":"full","kept":"I can spend about 4000 rupees. I'll add one 8 GB stick first and see.","keywords":[]},
-  {"role":"assistant","text":"That is a sensible first step. With 16 GB in total, Docker and a browser run well side by side. Keep the old stick in its slot, put the new one next to it, and check in the system settings that all 16 GB are visible.","how":"short","kept":"That is a sensible first step.","keywords":["visible","total","system","slot","settings","browser","docker","stick","side","well"]}
+  {"role":"assistant","text":"That is a sensible first step. With 16 GB in total, Docker and a browser run well side by side. Keep the old stick in its slot, put the new one next to it, and check in the system settings that all 16 GB are visible.","how":"short","kept":"That is a sensible first step.","keywords":["visible","total","system","slot","settings","browser","docker","stick","side","new"]}
 ],
 [
   {"role":"user","text":"Our hackathon is on 18 April in Shimla. We are four people: I do the backend, Riya does the design, and Kabir and Tenzin build the app. We have two ideas, a bus tracker for the college bus and a menu app for the canteen.","how":"full","kept":"Our hackathon is on 18 April in Shimla. We are four people: I do the backend, Riya does the design, and Kabir and Tenzin build the app. We have two ideas, a bus tracker for the college bus and a menu app for the canteen.","keywords":[]},
-  {"role":"assistant","text":"Both ideas solve a real problem on your campus. A short comparison:\n\n- Bus tracker - easy to show live on a map, needs a phone or a small device in the bus, and the judges understand it in ten seconds. You can show the full way from the phone in the bus to the screen of a student, and that is what stays in their heads\n- Canteen menu - quick to build, but many teams bring something similar, and the data has to be entered by hand every day. It is useful, but after two minutes of the demo there is nothing new to see\n- Risk - the tracker depends on the network in the hills, so prepare a recorded route for the demo. Play it back at ten times the speed, then nobody has to wait for the bus to move\n- Work - with four people the tracker fits into 24 hours if the map comes from a library. One of you takes the server, one the app, one the map, and one prepares the talk from the first hour on\n\nI would take the tracker, as long as one of you prepares the recorded route early.","how":"short","kept":"Both ideas solve a real problem on your campus.\nBus tracker - easy to show…\nCanteen menu - quick to build,…\nRisk - the tracker depends on…\nWork - with four people the…","keywords":["comparison","understand","prepares","recorded","entered","prepare","similar","student","device","screen","server","useful","heads","their","full","move","wait","library","judges","nobody","hours","route","stays","takes","teams"]},
+  {"role":"assistant","text":"Both ideas solve a real problem on your campus. A short comparison:\n\n- Bus tracker - easy to show live on a map, needs a phone or a small device in the bus, and the judges understand it in ten seconds. You can show the full way from the phone in the bus to the screen of a student, and that is what stays in their heads\n- Canteen menu - quick to build, but many teams bring something similar, and the data has to be entered by hand every day. It is useful, but after two minutes of the demo there is nothing new to see\n- Risk - the tracker depends on the network in the hills, so prepare a recorded route for the demo. Play it back at ten times the speed, then nobody has to wait for the bus to move\n- Work - with four people the tracker fits into 24 hours if the map comes from a library. One of you takes the server, one the app, one the map, and one prepares the talk from the first hour on\n\nI would take the tracker, as long as one of you prepares the recorded route early.","how":"short","kept":"Both ideas solve a real problem on your campus.\nBus tracker - easy to show…\nCanteen menu - quick to build,…\nRisk - the tracker depends on…\nWork - with four people the…","keywords":["comparison","understand","prepares","recorded","entered","prepare","similar","student","device","screen","server","useful","heads","their","full","wait","library","judges","nobody","hours","route","stays","takes","teams","play"]},
   {"role":"user","text":"We decided on the bus tracker. Tenzin will record a route on Sunday.","how":"full","kept":"We decided on the bus tracker. Tenzin will record a route on Sunday.","keywords":[]},
   {"role":"assistant","text":"Good choice. Ask Tenzin to record the time, the position and the speed once per second, so that you can replay it in the demo.","how":"full","kept":"Good choice. Ask Tenzin to record the time, the position and the speed once per second, so that you can replay it in the demo.","keywords":[]}
 ],
 [
   {"role":"user","text":"What can we see in Shimla in three days? We want to go after the hackathon.","how":"full","kept":"What can we see in Shimla in three days? We want to go after the hackathon.","keywords":[]},
-  {"role":"assistant","text":"Three days are enough for the town and one trip into the hills. My suggestions:\n\n1. Mall Road - the main walking street, best in the evening, with many small places to eat. There are no cars on it, so you can walk slowly and try something in every second shop\n2. Viceregal Lodge - a large stone house from 1888, now an institute, and you see it with a guide. Go in the morning, when it is quiet, and walk through the garden before you go in\n3. Kufri - a village in the hills, less than an hour away by car. It lies above 2,500 metres, so walk slowly, drink enough and take a warm jacket even in spring\n4. Jakhu Temple - go early, it stands on the highest hill of the town. Put your glasses and your food away, because the monkeys there take both\n5. Toy train to Kalka - slow and green, with more than a hundred tunnels, a good end before the way home\n\nKeep Kufri for the second day, so that you have a spare day if the weather is bad.","how":"short","kept":"Three days are enough for the town and one trip into the hills.\nMall Road - the main walking…\nViceregal Lodge - a large stone…\nKufri - a village in the…\nJakhu Temple - go early, it…\nToy train to Kalka - slow…","keywords":["suggestions","institute","evening","glasses","highest","hundred","monkeys","morning","through","tunnels","weather","garden","jacket","metres","street","green","guide","house","spare","1888","cars","food","home","bad","car"]}
+  {"role":"assistant","text":"Three days are enough for the town and one trip into the hills. My suggestions:\n\n1. Mall Road - the main walking street, best in the evening, with many small places to eat. There are no cars on it, so you can walk slowly and try something in every second shop\n2. Viceregal Lodge - a large stone house from 1888, now an institute, and you see it with a guide. Go in the morning, when it is quiet, and walk through the garden before you go in\n3. Kufri - a village in the hills, less than an hour away by car. It lies above 2,500 metres, so walk slowly, drink enough and take a warm jacket even in spring\n4. Jakhu Temple - go early, it stands on the highest hill of the town. Put your glasses and your food away, because the monkeys there take both\n5. Toy train to Kalka - slow and green, with more than a hundred tunnels, a good end before the way home\n\nKeep Kufri for the second day, so that you have a spare day if the weather is bad.","how":"short","kept":"Three days are enough for the town and one trip into the hills.\nMall Road - the main walking…\nViceregal Lodge - a large stone…\nKufri - a village in the…\nJakhu Temple - go early, it…\nToy train to Kalka - slow…","keywords":["suggestions","institute","evening","glasses","highest","hundred","monkeys","through","tunnels","weather","garden","jacket","metres","street","green","guide","house","spare","1888","cars","bad","car","morning","places","spring"]}
 ],
 [
   {"role":"user","text":"The bus tracker loses the MQTT connection about every 60 seconds and then connects again. The phone is on mobile data.","how":"full","kept":"The bus tracker loses the MQTT connection about every 60 seconds and then connects again. The phone is on mobile data.","keywords":[]},
@@ -129,7 +357,7 @@
 ],
 [
   {"role":"user","text":"My exams start on 11 May. I'm weakest in operating systems, mostly paging and deadlocks. Can you make me a plan?","how":"full","kept":"My exams start on 11 May. I'm weakest in operating systems, mostly paging and deadlocks. Can you make me a plan?","keywords":[]},
-  {"role":"assistant","text":"With eight days left, give operating systems the mornings, because that is when you learn best.\n\n- Days 1 and 2 - paging, page tables and three exercises on address translation. Do the exercises on paper, because that is how they are asked, and check every step of the calculation\n- Day 3 - page replacement, with one example by hand for each method. Count the page faults for the same row of numbers each time, then you see how the methods differ\n- Days 4 and 5 - deadlocks, the four conditions and the banker's algorithm. Explain each condition in one sentence of your own, and then say how you would break it\n- Day 6 - an old exam paper with a clock. Stop when the time is over, even if you are not ready, so that you learn how much fits\n- Day 7 - only the mistakes of day 6. New topics only make you nervous now, and most points come back from old mistakes\n- Day 8 - short notes, a walk and an early night\n\nUse the afternoons for the other subjects, about ninety minutes each.","how":"short","kept":"With eight days left, give operating systems the mornings, because that is when you learn best.\nDays 1 and 2 - paging,…\nDay 3 - page replacement, with…\nDays 4 and 5 - deadlocks,…\nDay 6 - an old exam…\nDay 7 - only the mistakes…\nDay 8 - short notes, a…","keywords":["calculation","translation","afternoons","conditions","condition","exercises","sentence","subjects","address","methods","nervous","banker","differ","faults","method","ninety","tables","topics","asked","clock","night","come","over","own","row"]}
+  {"role":"assistant","text":"With eight days left, give operating systems the mornings, because that is when you learn best.\n\n- Days 1 and 2 - paging, page tables and three exercises on address translation. Do the exercises on paper, because that is how they are asked, and check every step of the calculation\n- Day 3 - page replacement, with one example by hand for each method. Count the page faults for the same row of numbers each time, then you see how the methods differ\n- Days 4 and 5 - deadlocks, the four conditions and the banker's algorithm. Explain each condition in one sentence of your own, and then say how you would break it\n- Day 6 - an old exam paper with a clock. Stop when the time is over, even if you are not ready, so that you learn how much fits\n- Day 7 - only the mistakes of day 6. New topics only make you nervous now, and most points come back from old mistakes\n- Day 8 - short notes, a walk and an early night\n\nUse the afternoons for the other subjects, about ninety minutes each.","how":"short","kept":"With eight days left, give operating systems the mornings, because that is when you learn best.\nDays 1 and 2 - paging,…\nDay 3 - page replacement, with…\nDays 4 and 5 - deadlocks,…\nDay 6 - an old exam…\nDay 7 - only the mistakes…\nDay 8 - short notes, a…","keywords":["calculation","translation","afternoons","conditions","condition","exercises","sentence","subjects","address","methods","nervous","banker","differ","faults","method","ninety","tables","topics","asked","clock","night","come","own","row","algorithm"]}
 ],
 [
   {"role":"user","text":"I bought a Yamaha F310 yesterday. My fingers hurt after ten minutes, is that normal?","how":"full","kept":"I bought a Yamaha F310 yesterday. My fingers hurt after ten minutes, is that normal?","keywords":[]},
@@ -139,15 +367,15 @@
 ],
 [
   {"role":"user","text":"Write a short poem about rain in the mountains","how":"full","kept":"Write a short poem about rain in the mountains","keywords":[]},
-  {"role":"assistant","text":"The cloud comes down to drink the road,\nthe pines let go of what they hold,\na tin roof counts what the sky once owed\nin silver, not in gold.\n\nThe bus waits where the bend is steep,\nthe driver hums, the windows weep,\nand all the hills go back to sleep.","how":"short","kept":"The cloud comes down to drink the road,","keywords":["windows","driver","silver","pines","sleep","steep","bend","gold","hums","owed","roof"]}
+  {"role":"assistant","text":"The cloud comes down to drink the road,\nthe pines let go of what they hold,\na tin roof counts what the sky once owed\nin silver, not in gold.\n\nThe bus waits where the bend is steep,\nthe driver hums, the windows weep,\nand all the hills go back to sleep.","how":"short","kept":"The cloud comes down to drink the road,","keywords":["windows","driver","silver","pines","steep","bend","gold","hums","owed","roof","weep"]}
 ],
 [
   {"role":"user","text":"I start my internship on 22 June at a small software company. My manager is Mrs. Rao. What should I ask on the first day?","how":"full","kept":"I start my internship on 22 June at a small software company. My manager is Mrs. Rao. What should I ask on the first day?","keywords":[]},
-  {"role":"assistant","text":"A few good questions make the first week much easier:\n\n1. Goal - what should be finished when I leave, and how will we know that it is good?. Ask for an example of a good result from an earlier intern, it says more than any description\n2. People - whom do I ask when I am stuck, and how long should I try alone first?. Every team is different here, and asking too late usually costs more than asking early\n3. Code - where is the documentation, and which small task can I take first?. A small correction in the first week shows you the whole way from the change to the release\n4. Meetings - when does the team meet, and what do you expect from me there?. Some teams want a short report, others only want to hear when something blocks you\n5. Feedback - can we talk for fifteen minutes every Friday?. Small corrections every week are much easier to take than one long talk at the end\n\nWrite the answers down on the same day. In the second week you will be glad about it.","how":"short","kept":"A few good questions make the first week much easier:\nGoal - what should be finished…\nPeople - whom do I ask…\nCode - where is the documentation,…\nMeetings - when does the team…\nFeedback - can we talk for…","keywords":["corrections","description","correction","answers","fifteen","release","blocks","expect","friday","intern","report","leave","stuck","late","meet","says","task","different","earlier","usually","others","alone","shows","glad","hear"]}
+  {"role":"assistant","text":"A few good questions make the first week much easier:\n\n1. Goal - what should be finished when I leave, and how will we know that it is good?. Ask for an example of a good result from an earlier intern, it says more than any description\n2. People - whom do I ask when I am stuck, and how long should I try alone first?. Every team is different here, and asking too late usually costs more than asking early\n3. Code - where is the documentation, and which small task can I take first?. A small correction in the first week shows you the whole way from the change to the release\n4. Meetings - when does the team meet, and what do you expect from me there?. Some teams want a short report, others only want to hear when something blocks you\n5. Feedback - can we talk for fifteen minutes every Friday?. Small corrections every week are much easier to take than one long talk at the end\n\nWrite the answers down on the same day. In the second week you will be glad about it.","how":"short","kept":"A few good questions make the first week much easier:\nGoal - what should be finished…\nPeople - whom do I ask…\nCode - where is the documentation,…\nMeetings - when does the team…\nFeedback - can we talk for…","keywords":["corrections","description","correction","answers","fifteen","release","blocks","expect","friday","intern","report","leave","stuck","late","meet","says","task","different","earlier","usually","others","shows","glad","hear","try"]}
 ],
 [
   {"role":"user","text":"At my internship I have to make the search better. The built-in ranking of PostgreSQL puts long documents first, and rare words count as much as common ones.","how":"full","kept":"At my internship I have to make the search better. The built-in ranking of PostgreSQL puts long documents first, and rare words count as much as common ones.","keywords":[]},
-  {"role":"assistant","text":"That matches how the built-in ranking works: it looks at how often a word occurs, but not at how rare the word is in the whole collection.\n\n1. BM25 - gives rare words more weight and does not favour long documents. It also stops counting a word that is repeated again and again, so a long page does not win by its length\n2. Titles - count a match in the title three times. People often type the name of the page they are looking for, so this single change can bring a lot\n3. Test set - collect 30 real searches with the right answer before you change anything. Take them from the log and not from your head, because real people type shorter and stranger things\n4. Typing mistakes - trigram similarity finds words that are almost the same. Use it only when the normal search finds nothing, otherwise it brings in too many wrong pages\n\nMeasure the share of searches where the right document is among the first five, before and after.","how":"short","kept":"That matches how the built-in ranking works: it looks at how often a word occurs, but not at how rare the word is in the whole collection.\nBM25 - gives rare words more…\nTitles - count a match in…\nTest set - collect 30 real…\nTyping mistakes - trigram similarity finds…","keywords":["anything","stranger","shorter","brings","favour","length","single","weight","among","share","title","win","documents","document","repeated","measure","almost","answer","things","head","type","lot","otherwise","searches","bring"]},
+  {"role":"assistant","text":"That matches how the built-in ranking works: it looks at how often a word occurs, but not at how rare the word is in the whole collection.\n\n1. BM25 - gives rare words more weight and does not favour long documents. It also stops counting a word that is repeated again and again, so a long page does not win by its length\n2. Titles - count a match in the title three times. People often type the name of the page they are looking for, so this single change can bring a lot\n3. Test set - collect 30 real searches with the right answer before you change anything. Take them from the log and not from your head, because real people type shorter and stranger things\n4. Typing mistakes - trigram similarity finds words that are almost the same. Use it only when the normal search finds nothing, otherwise it brings in too many wrong pages\n\nMeasure the share of searches where the right document is among the first five, before and after.","how":"short","kept":"That matches how the built-in ranking works: it looks at how often a word occurs, but not at how rare the word is in the whole collection.\nBM25 - gives rare words more…\nTitles - count a match in…\nTest set - collect 30 real…\nTyping mistakes - trigram similarity finds…","keywords":["stranger","shorter","brings","favour","length","single","weight","among","share","title","win","documents","anything","document","repeated","measure","almost","answer","things","head","type","lot","otherwise","searches","bring"]},
   {"role":"user","text":"We chose BM25. The right document is now in the first five for 26 of the 30 searches, before it was 17.","how":"full","kept":"We chose BM25. The right document is now in the first five for 26 of the 30 searches, before it was 17.","keywords":[]},
   {"role":"assistant","text":"That is a clear and honest result. Keep the 30 searches as a test, so that nobody makes it worse later without noticing.","how":"full","kept":"That is a clear and honest result. Keep the 30 searches as a test, so that nobody makes it worse later without noticing.","keywords":[]}
 ],
@@ -159,7 +387,7 @@
 ],
 [
   {"role":"user","text":"I can run 3 km now. My goal is 10 km by December, but my left knee hurts when I run on the road.","how":"full","kept":"I can run 3 km now. My goal is 10 km by December, but my left knee hurts when I run on the road.","keywords":[]},
-  {"role":"assistant","text":"The goal is realistic if the knee stays calm. My advice:\n\n- Ground - choose a path of earth or grass, a hard road hits the knee with every step. A path along a river or a sports field is enough, it does not have to be a forest\n- Distance - add at most ten percent per week. From 3 km this feels slow at first, but the tendons need longer than the lungs to follow\n- Rhythm - three runs a week, with a day of rest between them. The body gets stronger in the break and not during the run\n- Strength - squats against the wall and calf raises, twice a week. Strong legs hold the knee in line with the foot, also when you get tired at the end\n- Shoes - after about 700 km they no longer dampen well. If you do not know how old yours are, compare the sole with a new pair in a shop\n\nIf it still hurts after two weeks on soft ground, let a doctor look at it.","how":"short","kept":"The goal is realistic if the knee stays calm.\nGround - choose a path of…\nDistance - add at most ten…\nRhythm - three runs a week,…\nStrength - squats against the wall…\nShoes - after about 700 km…","keywords":["percent","tendons","advice","dampen","doctor","during","follow","forest","raises","sports","earth","feels","field","grass","lungs","tired","yours","body","calf","foot","gets","hits","legs","pair","sole"]}
+  {"role":"assistant","text":"The goal is realistic if the knee stays calm. My advice:\n\n- Ground - choose a path of earth or grass, a hard road hits the knee with every step. A path along a river or a sports field is enough, it does not have to be a forest\n- Distance - add at most ten percent per week. From 3 km this feels slow at first, but the tendons need longer than the lungs to follow\n- Rhythm - three runs a week, with a day of rest between them. The body gets stronger in the break and not during the run\n- Strength - squats against the wall and calf raises, twice a week. Strong legs hold the knee in line with the foot, also when you get tired at the end\n- Shoes - after about 700 km they no longer dampen well. If you do not know how old yours are, compare the sole with a new pair in a shop\n\nIf it still hurts after two weeks on soft ground, let a doctor look at it.","how":"short","kept":"The goal is realistic if the knee stays calm.\nGround - choose a path of…\nDistance - add at most ten…\nRhythm - three runs a week,…\nStrength - squats against the wall…\nShoes - after about 700 km…","keywords":["percent","tendons","advice","dampen","during","follow","forest","raises","sports","earth","feels","field","grass","lungs","tired","body","calf","foot","gets","hits","legs","pair","sole","doctor","longer"]}
 ],
 [
   {"role":"user","text":"I'm vegetarian. How do I make momos for six people?","how":"full","kept":"I'm vegetarian. How do I make momos for six people?","keywords":[]},
@@ -169,7 +397,7 @@
 ],
 [
   {"role":"user","text":"What is the difference between TCP and UDP?","how":"full","kept":"What is the difference between TCP and UDP?","keywords":[]},
-  {"role":"assistant","text":"TCP makes sure that everything arrives in the right order, and UDP simply sends. That is why UDP is faster but less safe.\n\n- Connection - TCP opens one with three messages, UDP does not. That costs one trip there and back before the first byte is sent\n- Order - TCP numbers the bytes and puts them in order, UDP leaves that to you. For a film that does not matter much, for a file every byte must be in its place\n- Loss - TCP sends lost parts again, UDP does not. It waits for an answer from the other side, and that waiting is what you feel as delay\n- Use - web pages, files and email use TCP, games, calls and name lookups often use UDP. A lost picture in a call is forgotten after a moment, a lost line in an email is not\n\nNewer protocols such as QUIC build the safety of TCP on top of UDP.","how":"short","kept":"TCP makes sure that everything arrives in the right order, and UDP simply sends.\nConnection - TCP opens one with…\nOrder - TCP numbers the bytes…\nLoss - TCP sends lost parts…\nUse - web pages, files and…","keywords":["forgotten","protocols","lookups","picture","waiting","matter","moment","safety","calls","delay","email","games","newer","byte","call","file","must","quic","safe","sent","top","messages","answer","faster","leaves"]}
+  {"role":"assistant","text":"TCP makes sure that everything arrives in the right order, and UDP simply sends. That is why UDP is faster but less safe.\n\n- Connection - TCP opens one with three messages, UDP does not. That costs one trip there and back before the first byte is sent\n- Order - TCP numbers the bytes and puts them in order, UDP leaves that to you. For a film that does not matter much, for a file every byte must be in its place\n- Loss - TCP sends lost parts again, UDP does not. It waits for an answer from the other side, and that waiting is what you feel as delay\n- Use - web pages, files and email use TCP, games, calls and name lookups often use UDP. A lost picture in a call is forgotten after a moment, a lost line in an email is not\n\nNewer protocols such as QUIC build the safety of TCP on top of UDP.","how":"short","kept":"TCP makes sure that everything arrives in the right order, and UDP simply sends.\nConnection - TCP opens one with…\nOrder - TCP numbers the bytes…\nLoss - TCP sends lost parts…\nUse - web pages, files and…","keywords":["forgotten","protocols","lookups","picture","waiting","matter","moment","safety","calls","delay","email","games","newer","byte","file","must","quic","safe","sent","top","messages","answer","faster","leaves","waits"]}
 ],
 [
   {"role":"user","text":"My sister Meera turns 18 on 4 October. She paints with watercolours and she travels a lot. What can I give her for about 1500 rupees?","how":"full","kept":"My sister Meera turns 18 on 4 October. She paints with watercolours and she travels a lot. What can I give her for about 1500 rupees?","keywords":[]},
@@ -193,7 +421,7 @@
 ],
 [
   {"role":"user","text":"Help me with one line about the bus tracker for my resume. After the hackathon we changed it to send the position every 10 seconds, and the battery use went from 14% to 5% per hour.","how":"full","kept":"Help me with one line about the bus tracker for my resume. After the hackathon we changed it to send the position every 10 seconds, and the battery use went from 14% to 5% per hour.","keywords":[]},
-  {"role":"assistant","text":"Here are two versions:\n\n1. Built the backend of a live bus tracker (MQTT, PostgreSQL) in a team of four, second place at a 24-hour hackathon\n2. Cut the battery use of a live tracking app from 14% to 5% per hour by sending positions in groups\n\nThe second one is stronger, because it shows a problem, a change and a number. If you have room, use both.","how":"short","kept":"Here are two versions:\nBuilt the backend of a live…\nCut the battery use of a…","keywords":["positions","tracking","room","postgresql","stronger","problem","sending","groups","shows","mqtt","team","hackathon","number","change"]},
+  {"role":"assistant","text":"Here are two versions:\n\n1. Built the backend of a live bus tracker (MQTT, PostgreSQL) in a team of four, second place at a 24-hour hackathon\n2. Cut the battery use of a live tracking app from 14% to 5% per hour by sending positions in groups\n\nThe second one is stronger, because it shows a problem, a change and a number. If you have room, use both.","how":"short","kept":"Here are two versions:\nBuilt the backend of a live…\nCut the battery use of a…","keywords":["positions","tracking","room","postgresql","problem","sending","groups","shows","mqtt","team","stronger","hackathon","number","change"]},
   {"role":"user","text":"I'll take the second one.","how":"full","kept":"I'll take the second one.","keywords":[]},
   {"role":"assistant","text":"Good choice. Be ready to explain how you measured the 14% and the 5%.","how":"full","kept":"Good choice. Be ready to explain how you measured the 14% and the 5%.","keywords":[]}
 ]
