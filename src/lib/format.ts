@@ -33,7 +33,7 @@ export const ROLE_LABEL: Record<string, string> = {
 /** Why a message is not stored word for word. The rule is in src/lib/importer/sift.ts. */
 export const STORED_WHY: Record<string, string> = {
   mine: 'Shortened: the first 400 words of a long message',
-  topic: 'Shortened: the first 25 words of a general question',
+  answer: 'Stored together with the question that it answers',
   gist: 'Shortened: an outline of the reply',
   small: 'Not stored: small talk',
   again: 'Not stored: the same message is earlier in this chat',

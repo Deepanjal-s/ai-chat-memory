@@ -55,8 +55,9 @@ const REPLY =
   '1. **Feeding** - give it the same amount of flour and water every day, best in the morning before breakfast\n' +
   '2. **Temperature** - keep it near 25 degrees, for example on top of the refrigerator or close to a radiator\n' +
   '3. **Smell** - acetone means that it is hungry, so feed it twice a day until the smell of pineapple comes back\n\n' +
-  '```python\nprint("hydration calculator")\n```\n\nA lievito madre is a stiffer Italian relative of this starter, popular for panettone.'
+  '```python\nimport math\nprint("hydration calculator")\n```\n\nA lievito madre is a stiffer Italian relative of this starter, popular for panettone.'
 const ABOUT_ME = 'My sister Priya is allergic to walnuts, so I never bake with them.'
+const LONG = Array.from({ length: 450 }, (_, i) => `note${i}`).join(' ')
 
 type Msg = Parameters<typeof conversation>[0]['messages'][number]
 const baking = (extra: Msg[] = [], current = 'u5', update = '2026-03-01T11:00:00Z') =>
@@ -76,7 +77,9 @@ const baking = (extra: Msg[] = [], current = 'u5', update = '2026-03-01T11:00:00
       { id: 'u3', parent: 'a2', role: 'user', text: ABOUT_ME, time: t('2026-03-01T10:03:00Z') },
       { id: 'u4', parent: 'u3', role: 'user', text: '[Image]', time: t('2026-03-01T10:04:00Z') },
       { id: 'u4b', parent: 'u4', role: 'user', text: '[Image]', time: t('2026-03-01T10:05:00Z') },
-      { id: 'u5', parent: 'u4b', role: 'user', text: QUESTION, time: t('2026-03-01T10:06:00Z') },
+      { id: 'a4', parent: 'u4b', role: 'assistant', text: 'These are fine for her. Is she allergic to sesame too?', time: t('2026-03-01T10:05:10Z') },
+      { id: 'u4c', parent: 'a4', role: 'user', text: 'No', time: t('2026-03-01T10:05:30Z') },
+      { id: 'u5', parent: 'u4c', role: 'user', text: QUESTION, time: t('2026-03-01T10:06:00Z') },
       ...extra,
     ],
   })
@@ -104,15 +107,15 @@ describe('importing only the essential text', () => {
   beforeEach(() => choose('essential'))
 
   it('keeps every message, but only a part of the long ones and nothing of small talk', async () => {
-    const { stats } = await importConvs([baking()])
-    expect(stats!.reconciliation).toMatchObject({ ok: true, expectedNodes: 10, storedNodes: 10 })
+    const { stats } = await importConvs([baking([{ id: 'u6', parent: 'u5', role: 'user', text: LONG }], 'u6')])
+    expect(stats!.reconciliation).toMatchObject({ ok: true, expectedNodes: 13, storedNodes: 13 })
     const r = await rows()
     expect(r.u1).toMatchObject({ text: '', why: 'small' })
     expect(r.a1).toMatchObject({ text: '', why: 'small' })
-    expect(r.u2).toMatchObject({ why: 'topic', bytes: QUESTION.length })
-    expect(QUESTION.startsWith(r.u2.text)).toBe(true)
-    expect(r.u2.text.length).toBeLessThan(QUESTION.length)
-    expect(r.a2.why).toBe('gist')
+    expect(r.u2).toMatchObject({ text: QUESTION, why: null, words: '', bytes: null })
+    expect(r.u6).toMatchObject({ why: 'mine', bytes: LONG.length })
+    expect(r.u6.text).toBe(`${LONG.slice(0, LONG.indexOf(' note400'))}…`)
+    expect(r.a2).toMatchObject({ why: 'gist', bytes: REPLY.length })
     expect(r.a2.text).toMatch(/^A sourdough starter is a mix of flour and water with wild yeast\.\nFeeding - give it/)
     expect(r.a2.text).not.toContain('hydration')
     expect(r.a2.words.split(' ')).toEqual(expect.arrayContaining(['refrigerator', 'pineapple', 'panettone']))
@@ -121,8 +124,10 @@ describe('importing only the essential text', () => {
     // Two pictures are not the same message sent twice; the same question is.
     expect(r.u4b).toMatchObject({ text: '[Image]', why: null })
     expect(r.u5).toMatchObject({ text: '', why: 'again' })
-    expect(stats!.text).toMatchObject({ mode: 'essential', full: 4, shortened: 2, skipped: 3 })
-    expect(stats!.text!.storedBytes).toBeLessThan(stats!.text!.bytes / 2)
+    // "No" alone says nothing, so its question is stored with it. Nothing of the message is missing: it counts as full.
+    expect(r.u4c).toMatchObject({ text: '(Is she allergic to sesame too?) No', why: 'answer', bytes: 2 })
+    expect(stats!.text).toMatchObject({ mode: 'essential', full: 7, shortened: 2, skipped: 3 })
+    expect(stats!.text!.storedBytes).toBeLessThan(stats!.text!.bytes)
   })
 
   it('leaves the original out of the database and reads it from the export file', async () => {
@@ -147,6 +152,9 @@ describe('importing only the essential text', () => {
     const prompt = renderSources(sources)
     expect(prompt).toContain('A sourdough starter is a mix')
     expect(prompt).toContain('[…message continues]')
+    const [answer] = (await search(db, { q: 'sesame allergic', role: 'user' }, null)).hits
+    expect(answer).toMatchObject({ isShortened: false })
+    expect(answer.snippet.replace(/[\u0001\u0002]/g, '')).toBe('(Is she allergic to sesame too?) No')
     const chunks = (await db.query<{ text: string }>('SELECT text FROM chunks')).map((c) => c.text).join('\n')
     for (const place of [prompt, chunks]) expect(place).not.toMatch(/panettone|pineapple|refrigerator|calculator/)
   })
@@ -165,7 +173,7 @@ describe('importing only the essential text', () => {
     const { stats } = await importConvs([edited, vk7Conversation()])
     expect(stats).toMatchObject({ updatedConversations: 1, unchangedConversations: 1, messagesAdded: 1, messagesChanged: 0, reconciliation: { ok: true } })
     const r = await rows('conv-bread')
-    expect(r.u1e.why).toBe('topic')
+    expect(r.u1e).toMatchObject({ text: QUESTION, why: null })
     expect(r.u2).toMatchObject({ why: 'again', text: '' })
     expect((await search(db, { q: 'sourdough acetone fridge' }, null)).hits).toHaveLength(1)
   })
@@ -289,7 +297,7 @@ describe('live capture of only the essential text', () => {
     // The reply has no id: it is recognised by its text, of which only a part is stored.
     expect(await ingestCapture(db, live([...first, { id: 'm3', role: 'user', text: ABOUT_ME }]))).toMatchObject({ added: 1, updated: 0, unchanged: 2 })
     expect(await db.query('SELECT role, stored_why FROM messages ORDER BY canonical_position')).toEqual([
-      { role: 'user', stored_why: 'topic' },
+      { role: 'user', stored_why: null },
       { role: 'assistant', stored_why: 'gist' },
       { role: 'user', stored_why: null },
     ])
@@ -308,12 +316,27 @@ describe('live capture of only the essential text', () => {
   it('stores everything again when the chat is seen after changing back', async () => {
     await ingestCapture(db, live(first))
     await choose('everything')
-    expect(await ingestCapture(db, live(first))).toMatchObject({ added: 0, updated: 2 })
+    expect(await ingestCapture(db, live(first))).toMatchObject({ added: 0, updated: 1, unchanged: 1 })
     expect(await db.query('SELECT content_text, stored_why, search_words FROM messages ORDER BY canonical_position')).toEqual([
       { content_text: QUESTION, stored_why: null, search_words: '' },
       { content_text: REPLY, stored_why: null, search_words: '' },
     ])
     expect(await ingestCapture(db, live(first))).toMatchObject({ updated: 0, unchanged: 2 })
+  })
+
+  it('stores an answer with its question, and recognises it when it is seen again', async () => {
+    const asked: CapturePayload['messages'] = [
+      { id: null, role: 'assistant', text: 'Is she allergic to sesame too?' },
+      { id: null, role: 'user', text: 'No' },
+    ]
+    await ingestCapture(db, live([...first, ...asked]))
+    expect((await search(db, { q: 'sesame', role: 'user' }, null)).hits).toHaveLength(1)
+    expect(await ingestCapture(db, live([...first, ...asked]))).toMatchObject({ added: 0, updated: 0, unchanged: 4 })
+    await choose('everything')
+    await ingestCapture(db, live([...first, ...asked]))
+    expect(await db.query("SELECT content_text, stored_why FROM messages WHERE role = 'user' ORDER BY id DESC LIMIT 1")).toEqual([
+      { content_text: 'No', stored_why: null },
+    ])
   })
 
   it('does not judge a reply to a photo as a reply to the small talk above it', async () => {
@@ -344,7 +367,7 @@ describe('live capture of only the essential text', () => {
     })
     expect((await importConvs([exported])).stats).toMatchObject({ updatedConversations: 1, reconciliation: { ok: true } })
     const shown = await db.query('SELECT node_external_id, stored_why FROM messages WHERE is_canonical AND NOT is_hidden ORDER BY canonical_position')
-    expect(shown).toEqual([{ node_external_id: 'm1', stored_why: 'topic' }, { node_external_id: 'x2', stored_why: 'gist' }])
+    expect(shown).toEqual([{ node_external_id: 'm1', stored_why: null }, { node_external_id: 'x2', stored_why: 'gist' }])
     // Seen again without an id after the export: it is the exported reply, not a new message.
     expect(await ingestCapture(db, live(first, '2026-07-02T10:00:00Z'))).toMatchObject({ added: 0, updated: 0, unchanged: 2 })
   })

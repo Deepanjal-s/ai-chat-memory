@@ -132,7 +132,7 @@ export async function registerUpload(
 }
 
 /**
- * Prepares one more import of every export file that is stored, in the same order. Only these imports also store
+ * Prepares one more import of every export file that is stored, in the order of the first time. Only these also store
  * unchanged conversations in the way that is chosen now. Any other import leaves them as they are, because nobody
  * should find old chats shortened after a normal import.
  */
@@ -140,7 +140,7 @@ export async function importFilesAgain(db: Queryable): Promise<number[]> {
   const rows = await db.query<{ id: number }>(
     `INSERT INTO import_batches(source_id, original_filename, file_sha256, file_size, stored_path, origin)
      SELECT source_id, original_filename, file_sha256, file_size, stored_path, 'again' FROM import_batches
-      WHERE id IN (SELECT max(id) FROM import_batches WHERE status IN ('complete', 'complete_with_errors') GROUP BY source_id, file_sha256)
+      WHERE id IN (SELECT min(id) FROM import_batches WHERE status IN ('complete', 'complete_with_errors') GROUP BY source_id, file_sha256)
       ORDER BY id
      RETURNING id`,
   )
@@ -280,14 +280,14 @@ async function wordsOfExport(file: string): Promise<Map<string, number>> {
 /** Applies the storing rule to a conversation: first to the thread that ChatGPT shows, then to edited and regenerated versions. */
 function keepEssential(nodes: NormalizedNode[], seenIn: Map<string, number>): void {
   const byId = new Map(nodes.map((n) => [n.nodeId, n]))
-  /** The message of the person that a reply answers. Hidden messages in between do not count. */
+  /** The message above in the chat as the person sees it. */
   const before = (node: NormalizedNode) => {
     let up = node
     for (let i = 0; i < nodes.length && up.parentId; i++) {
       up = byId.get(up.parentId)!
-      if (!up.isHidden) return up.role === 'user' ? up.text : ''
+      if (!up.isHidden && (up.role === 'user' || up.role === 'assistant')) return { role: up.role, text: stripNul(up.text) }
     }
-    return ''
+    return null
   }
   const position = (n: NormalizedNode) => n.canonicalPosition ?? nodes.length
   const inOrder = [...nodes].sort((a, b) => position(a) - position(b))

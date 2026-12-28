@@ -245,7 +245,9 @@ async function runSearch(
                 CASE WHEN m.tsv @@ replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery
                      THEN ts_headline('english', m.content_text,
                             replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery,
-                            'MaxFragments=2, MaxWords=35, MinWords=12, FragmentDelimiter=" … ", StartSel=${MARK_START}, StopSel=${MARK_END}')
+                            -- An answer that is stored with its question is shown whole: the matching words alone can say the opposite.
+                            CASE WHEN m.stored_why = 'answer' THEN 'HighlightAll=true' ELSE 'MaxFragments=2, MaxWords=35, MinWords=12' END
+                              || ', FragmentDelimiter=" … ", StartSel=${MARK_START}, StopSel=${MARK_END}')
                      ELSE left(m.content_text, 280) END AS headline
            FROM messages m JOIN conversations c ON c.id = m.conversation_id
           WHERE m.id = ANY($1::int[])`,
