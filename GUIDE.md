@@ -97,7 +97,7 @@ To set it up:
 | **Backups** | Automatic, daily, in `<data folder>\backups` (last 7 kept). Also copy `<data folder>\raw` (the original exports) to your normal backup. Restore steps are in OPERATIONS.md. |
 | **Update the app** | Replace the app folder's files (keep `.env.local`) and run `setup.cmd` again. It keeps the existing configuration. |
 | **Problems** | **Status** shows failed background work (with **Retry**), capture errors and AI errors. Logs are in `<data folder>\logs` and `logs\server.log` in the app folder. |
-| **Forgot the password** | Run `npm run hash-password -- "new password"` in the app folder, paste the result into `.env.local` (`APP_PASSWORD_HASH=…`), and restart. |
+| **Forgot the password** | Run `npm run set-password` in the app folder, type the new password twice, and restart the app. |
 | **Disconnect a browser** | Settings → Connected browsers → **Revoke**. |
 
 ### Using it from more than one computer (optional)
