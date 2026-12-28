@@ -13,6 +13,7 @@
     "import": "tsx scripts/import.ts",
     "embed": "tsx scripts/embed.ts",
     "hash-password": "tsx scripts/hash-password.ts",
+    "set-password": "tsx scripts/set-password.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
