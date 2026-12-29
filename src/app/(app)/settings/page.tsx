@@ -9,18 +9,18 @@ import { getDb } from '@/lib/db/client'
 import { fmtDateTime, fmtNum } from '@/lib/format'
 import { storedOtherWay } from '@/lib/queries'
 import { storeMode } from '@/lib/settings'
-import { captureStatus } from '@/lib/status'
+import { captureStatus, listTokens } from '@/lib/status'
 
 export default async function SettingsPage() {
   await requirePageLogin()
   const db = await getDb()
-  const [capture, mode] = await Promise.all([captureStatus(db), storeMode(db)])
+  const [capture, mode, browsers, tools] = await Promise.all([captureStatus(db), storeMode(db), listTokens(db, 'capture'), listTokens(db, 'read')])
   const other = await storedOtherWay(db, mode)
   const ai = aiDescription()
   return (
     <>
       <AutoRefresh active={other.importing} />
-      <PageHeader title="Settings" subtitle="What is stored, automatic capture, connected browsers, and where your data may be sent." />
+      <PageHeader title="Settings" subtitle="What is stored, automatic capture, connected browsers and AI tools, and where your data may be sent." />
       <div className="grid gap-6 lg:grid-cols-2">
         <div id="storing" className="scroll-mt-20 lg:col-span-2">
           <Card>
@@ -105,26 +105,25 @@ export default async function SettingsPage() {
               Install the extension from the project’s <code>extension</code> folder (see README → Browser extension). Then create a pairing token here
               and paste it, with this app’s address, into the extension’s settings.
             </p>
-            <TokenCreator />
-            {capture.tokens.length > 0 && (
-              <ul className="divide-y divide-line rounded-lg border border-line">
-                {capture.tokens.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span>
-                      <span className="text-ink">{t.label}</span>
-                      <span className="block text-xs text-ink-3">
-                        Created {fmtDateTime(t.created_at)} · last used {fmtDateTime(t.last_used_at)}
-                      </span>
-                    </span>
-                    {t.revoked_at ? <Badge>Revoked</Badge> : <ActionButton url={`/api/extension-tokens/${t.id}`} method="DELETE" label="Revoke" confirm="Disconnect this browser?" />}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <TokenCreator scope="capture" />
+            <TokenList tokens={browsers} confirm="Disconnect this browser?" />
           </div>
         </Card>
 
         <Card>
+          <CardHeader title="Use this memory in other AI tools" />
+          <div className="space-y-3 p-4 text-sm text-ink-2">
+            <p>
+              Claude Code, Codex, Cursor and other tools that support MCP can search your old chats and read them, but not change anything. This is
+              off until you create a token here.
+            </p>
+            <p className="font-medium text-ink">What a tool reads here is sent to the company behind that tool.</p>
+            <TokenCreator scope="read" />
+            <TokenList tokens={tools} confirm="Stop this tool from reading your memory?" />
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
           <CardHeader title="AI and data privacy" />
           <div className="space-y-3 p-4 text-sm text-ink-2">
             <p>
@@ -135,7 +134,10 @@ export default async function SettingsPage() {
                   (config.aiProvider === 'gemini'
                     ? ' Note: on Google’s free (unpaid) Gemini tier, Google may use submitted content to improve its products and humans may review it. Enable billing on the Google project before processing confidential conversations.'
                     : '')
-                : 'Knowledge extraction uses local rules and answers show verified records only. Nothing is sent to any AI service.'}
+                : 'Knowledge extraction uses local rules and answers show verified records only. ' +
+                  (tools.some((t) => !t.revoked_at)
+                    ? 'This app sends nothing to an AI service by itself; the AI tools that you connected send on what they read here.'
+                    : 'Nothing is sent to any AI service.')}
             </p>
             <p>
               <b className="text-ink">Semantic search:</b> {config.embeddingProvider === 'none' ? 'off (keyword search only; nothing sent).' : `${config.embeddingProvider} (${config.embeddingModel}); message text is sent to build the index.`}
@@ -149,5 +151,24 @@ export default async function SettingsPage() {
         </Card>
       </div>
     </>
+  )
+}
+
+function TokenList({ tokens, confirm }: { tokens: Awaited<ReturnType<typeof listTokens>>; confirm: string }) {
+  if (!tokens.length) return null
+  return (
+    <ul className="divide-y divide-line rounded-lg border border-line">
+      {tokens.map((t) => (
+        <li key={t.id} className="flex items-center justify-between gap-2 px-3 py-2">
+          <span>
+            <span className="text-ink">{t.label}</span>
+            <span className="block text-xs text-ink-3">
+              Created {fmtDateTime(t.created_at)} · last used {fmtDateTime(t.last_used_at)}
+            </span>
+          </span>
+          {t.revoked_at ? <Badge>Revoked</Badge> : <ActionButton url={`/api/extension-tokens/${t.id}`} method="DELETE" label="Revoke" confirm={confirm} />}
+        </li>
+      ))}
+    </ul>
   )
 }

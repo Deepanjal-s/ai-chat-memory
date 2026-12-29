@@ -352,6 +352,14 @@ ALTER TABLE messages ADD COLUMN tsv tsvector GENERATED ALWAYS AS
 CREATE INDEX messages_tsv ON messages USING gin(tsv);
 `,
   },
+  {
+    id: 5,
+    name: 'token_scope',
+    sql: () => `
+-- What a token may do: 'capture' (the browser extension sends chats) or 'read' (another AI tool searches the memory).
+ALTER TABLE extension_tokens ADD COLUMN scope text NOT NULL DEFAULT 'capture';
+`,
+  },
 ]
 
 export async function migrate(db: Db, opts: { embeddingDim: number }): Promise<void> {

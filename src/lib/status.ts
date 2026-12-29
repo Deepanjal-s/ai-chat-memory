@@ -3,7 +3,7 @@ import { listBackups } from './backup'
 import { config } from './config'
 import type { Db } from './db/client'
 import { jobSummary } from './jobs'
-import { captureEnabled } from './settings'
+import { captureEnabled, type TokenScope } from './settings'
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null)
 
@@ -19,9 +19,6 @@ export async function captureStatus(db: Db) {
   const recentErrors = await db.query<{ received_at: Date; result: string; error: string | null; conversation_external_id: string | null }>(
     `SELECT received_at, result, error, conversation_external_id FROM capture_events WHERE result <> 'ok' ORDER BY received_at DESC LIMIT 5`,
   )
-  const tokens = await db.query<{ id: number; label: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null }>(
-    'SELECT id, label, created_at, last_used_at, revoked_at FROM extension_tokens ORDER BY id DESC',
-  )
   return {
     enabled: await captureEnabled(db),
     lastCaptureAt: iso(s.last_ok),
@@ -31,8 +28,15 @@ export async function captureStatus(db: Db) {
     conversations: s.conversations,
     liveMessages: s.live_messages,
     recentErrors: recentErrors.map((e) => ({ ...e, received_at: iso(e.received_at) })),
-    tokens: tokens.map((t) => ({ ...t, created_at: iso(t.created_at), last_used_at: iso(t.last_used_at), revoked_at: iso(t.revoked_at) })),
   }
+}
+
+export async function listTokens(db: Db, scope: TokenScope) {
+  const tokens = await db.query<{ id: number; label: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null }>(
+    'SELECT id, label, created_at, last_used_at, revoked_at FROM extension_tokens WHERE scope = $1 ORDER BY id DESC',
+    [scope],
+  )
+  return tokens.map((t) => ({ ...t, created_at: iso(t.created_at), last_used_at: iso(t.last_used_at), revoked_at: iso(t.revoked_at) }))
 }
 
 export async function externalSummary(db: Db) {
