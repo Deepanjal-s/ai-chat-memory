@@ -62,7 +62,7 @@ export const config = {
   get voyageApiKey() {
     return env('VOYAGE_API_KEY')
   },
-  /** Folder checked for new ChatGPT export ZIPs. Defaults to the user's Downloads folder. */
+  /** Folder checked for new chat exports. Defaults to the user's Downloads folder. */
   get watchDir() {
     return path.resolve(env('WATCH_DIR', path.join(os.homedir(), 'Downloads')))
   },

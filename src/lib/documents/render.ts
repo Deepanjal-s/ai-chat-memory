@@ -17,9 +17,9 @@ import {
   WidthType,
 } from 'docx'
 import PDFDocument from 'pdfkit'
+import { chatSource } from '../format'
 import { citeText, type Block, type DocModel, type Run } from './model'
 
-const chatgptLink = (externalId: string) => `https://chatgpt.com/c/${encodeURIComponent(externalId)}`
 const fmtDate = (iso: string) => new Date(iso).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
 const runsText = (runs: Run[]) => runs.map((r) => (r.tag ? `[${r.tag}] ` : '') + r.text + citeText(r.cites)).join('')
 
@@ -33,9 +33,10 @@ export function renderMarkdown(doc: DocModel): Buffer {
   }
   out.push('## Sources', '')
   for (const src of doc.sources) {
+    const source = chatSource(src.sourceKind)
     out.push(
       `${src.n}. ${src.conversationTitle} — ${src.date?.slice(0, 10) ?? 'undated'}${src.origin === 'live_capture' ? ' (live capture)' : ''} — ` +
-        `conversation ${src.externalId}, message ${src.messageId} — ${chatgptLink(src.externalId)}`,
+        `conversation ${src.externalId}, message ${src.messageId} — [Open in ${source.name}](${source.link(src.externalId)})`,
     )
   }
   return Buffer.from(out.join('\n'), 'utf8')
@@ -96,6 +97,7 @@ export async function renderDocx(doc: DocModel): Promise<Buffer> {
   }
   children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, spacing: { before: 300 }, children: [new TextRun('Sources')] }))
   for (const src of doc.sources) {
+    const source = chatSource(src.sourceKind)
     children.push(
       new Paragraph({
         spacing: { after: 60 },
@@ -103,7 +105,7 @@ export async function renderDocx(doc: DocModel): Promise<Buffer> {
         children: [
           new TextRun({ text: `[${src.n}] `, bold: true }),
           new TextRun({ text: `${src.conversationTitle} — ${src.date?.slice(0, 10) ?? 'undated'}${src.origin === 'live_capture' ? ' (live capture)' : ''} — message ${src.messageId} — ` }),
-          new ExternalHyperlink({ link: chatgptLink(src.externalId), children: [new TextRun({ text: 'open in ChatGPT', style: 'Hyperlink' })] }),
+          new ExternalHyperlink({ link: source.link(src.externalId), children: [new TextRun({ text: `Open in ${source.name}`, style: 'Hyperlink' })] }),
         ],
       }),
     )
@@ -204,9 +206,10 @@ export function renderPdf(doc: DocModel): Promise<Buffer> {
     pdf.addPage().font(BOLD).fontSize(14).fillColor(accent).text('Sources')
     pdf.moveDown(0.4)
     for (const src of doc.sources) {
+      const source = chatSource(src.sourceKind)
       pdf.font(BOLD).fontSize(9.5).fillColor(ink).text(`[${src.n}] `, { continued: true })
       pdf.font(REG).text(clean(`${src.conversationTitle} - ${src.date?.slice(0, 10) ?? 'undated'}${src.origin === 'live_capture' ? ' (live capture)' : ''} - message ${src.messageId} - `), { continued: true })
-      pdf.fillColor(accent).text('open in ChatGPT', { link: chatgptLink(src.externalId), underline: true })
+      pdf.fillColor(accent).text(`Open in ${source.name}`, { link: source.link(src.externalId), underline: true })
       pdf.moveDown(0.2)
     }
 

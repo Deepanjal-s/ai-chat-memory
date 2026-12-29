@@ -1,11 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Db, Queryable } from '../db/client'
+import { chatSource, type SourceKind } from '../format'
 import { chunkConversation } from '../indexing/chunker'
 import { enqueueJob } from '../jobs'
 import { log } from '../logger'
 import { storeMode, type StoreMode } from '../settings'
-import { readExport } from './export-reader'
+import { fromClaude, isClaude } from './claude'
+import {
+  conversationId, detectExportKind, detectFormat, ExportFormatError, hasMapping, readExport, type ExportConversation,
+} from './export-reader'
 import { extractText, normalizeConversation, type NormalizedConversation, type NormalizedNode, type RawConversation } from './normalize'
 import { IS_SHORTENED, clean, countWords, essentialTexts, wholeText, type StoredText } from './sift'
 
@@ -93,19 +97,26 @@ export async function registerUpload(
     originalFilename: string
     sha256: string
     size: number
-    sourceLabel: string
+    sourceLabel?: string
     rawDir: string
     origin?: 'upload' | 'cli' | 'watch'
   },
 ): Promise<{ batchId: number; duplicateOf: number | null }> {
+  const kind = await detectExportKind(args.tempPath).catch((error) => {
+    fs.rmSync(args.tempPath, { force: true })
+    throw error
+  })
   fs.mkdirSync(args.rawDir, { recursive: true })
-  const ext = path.extname(args.originalFilename).toLowerCase() === '.json' ? '.json' : '.zip'
-  const storedPath = path.join(args.rawDir, `${args.sha256}${ext}`)
+  const format = await detectFormat(args.tempPath)
+  const storedPath = path.join(args.rawDir, `${args.sha256}.${format}`)
   if (fs.existsSync(storedPath)) fs.rmSync(args.tempPath, { force: true })
   else fs.renameSync(args.tempPath, storedPath)
   fs.chmodSync(storedPath, 0o444)
 
-  const sourceId = await getOrCreateSource(db, 'chatgpt', args.sourceLabel)
+  // Older callers and watcher configurations pass "ChatGPT" even when no label was chosen.
+  const label = args.sourceLabel?.trim()
+  const legacyDefault = label === 'ChatGPT' && (!args.origin || args.origin === 'watch')
+  const sourceId = await getOrCreateSource(db, kind, !label || legacyDefault ? chatSource(kind).name : label)
   const prior = await db.query<{ id: number }>(
     `SELECT id FROM import_batches
       WHERE file_sha256 = $1 AND source_id = $2 AND status IN ('complete', 'complete_with_errors')
@@ -149,15 +160,15 @@ export async function importFilesAgain(db: Queryable): Promise<number[]> {
 
 /**
  * Imports one export batch. Idempotent: re-running a batch (e.g. after a crash) converges to the same state,
- * because conversations are keyed by their ChatGPT id and messages by their tree node id.
+ * because conversations are keyed by source and external id, and messages by their tree node id.
  */
 export async function runImport(
   db: Db,
   batchId: number,
   opts: { onProgress?: (s: ImportStats) => void; progressEvery?: number } = {},
 ): Promise<ImportStats> {
-  const [batch] = await db.query<{ id: number; source_id: number; stored_path: string; origin: string }>(
-    'SELECT id, source_id, stored_path, origin FROM import_batches WHERE id = $1',
+  const [batch] = await db.query<{ source_id: number; kind: SourceKind; stored_path: string; origin: string }>(
+    'SELECT b.source_id, s.kind, b.stored_path, b.origin FROM import_batches b JOIN sources s ON s.id = b.source_id WHERE b.id = $1',
     [batchId],
   )
   if (!batch) throw new Error(`Import batch ${batchId} not found`)
@@ -169,7 +180,7 @@ export async function runImport(
   const storing: Storing = { mode: await storeMode(db), unchangedToo: batch.origin === 'again' }
   const stats = emptyStats()
   const seen = new Set<string>()
-  /** Live node count each stored conversation must have after this batch, keyed by ChatGPT id. */
+  /** Live node count each stored conversation must have after this batch, keyed by external id. */
   const expectedNodes = new Map<string, number>()
   let exportAsOf: Date | null = null
   const saveProgress = () =>
@@ -191,12 +202,19 @@ export async function runImport(
       stats.otherFilesInExport = inv.otherFiles
     })
     for await (const entry of entries) {
+      // A queued or re-read batch may predate source detection.
+      if (isClaude(entry.raw)) {
+        if (batch.kind !== 'claude') throw new ExportFormatError('Cannot import a Claude conversation into a ChatGPT source.')
+        if (!entry.raw.chat_messages.length) continue
+      } else if (batch.kind === 'claude' && hasMapping(entry.raw)) {
+        throw new ExportFormatError('Cannot import a ChatGPT conversation into a Claude source.')
+      }
       stats.conversationsInFile++
-      const fallbackId = (entry.raw?.conversation_id ?? entry.raw?.id ?? null) as string | null
+      const fallbackId = conversationId(entry.raw) ?? null
       let n: NormalizedConversation
       try {
-        n = normalizeConversation(entry.raw)
-        if (seenIn) keepEssential(n.nodes, seenIn)
+        n = normalizeConversation(asTree(entry.raw), batch.kind)
+        if (seenIn) keepEssential(n.nodes, seenIn, batch.kind)
       } catch (e) {
         stats.failedConversations++
         await issue('error', fallbackId, `${entry.file}[${entry.index}]: ${(e as Error).message}`)
@@ -264,12 +282,16 @@ interface Storing {
   unchangedToo: boolean
 }
 
+function asTree(raw: ExportConversation): RawConversation {
+  return isClaude(raw) ? fromClaude(raw) : raw
+}
+
 /** Counts in how many messages of the export each word occurs. */
 async function wordsOfExport(file: string): Promise<Map<string, number>> {
   const seenIn = new Map<string, number>()
   for await (const { raw } of await readExport(file)) {
     try {
-      for (const node of Object.values(raw.mapping ?? {})) if (node?.message) countWords(seenIn, clean(extractText(node.message)))
+      for (const node of Object.values(asTree(raw).mapping ?? {})) if (node?.message) countWords(seenIn, clean(extractText(node.message)))
     } catch {
       // The import itself reports a conversation that cannot be read.
     }
@@ -277,8 +299,8 @@ async function wordsOfExport(file: string): Promise<Map<string, number>> {
   return seenIn
 }
 
-/** Applies the storing rule to a conversation: first to the thread that ChatGPT shows, then to edited and regenerated versions. */
-function keepEssential(nodes: NormalizedNode[], seenIn: Map<string, number>): void {
+/** Apply the storing rule to the current thread first, then to edited and regenerated versions. */
+function keepEssential(nodes: NormalizedNode[], seenIn: Map<string, number>, kind: SourceKind): void {
   const byId = new Map(nodes.map((n) => [n.nodeId, n]))
   /** The message above in the chat as the person sees it. */
   const before = (node: NormalizedNode) => {
@@ -290,7 +312,8 @@ function keepEssential(nodes: NormalizedNode[], seenIn: Map<string, number>): vo
     return null
   }
   const position = (n: NormalizedNode) => n.canonicalPosition ?? nodes.length
-  const inOrder = [...nodes].sort((a, b) => position(a) - position(b))
+  // Two files can share a name. Keep each Claude file placeholder even if it looks like a duplicate.
+  const inOrder = nodes.filter((n) => kind !== 'claude' || n.contentType !== 'file').sort((a, b) => position(a) - position(b))
   const texts = essentialTexts(inOrder.map((n) => ({ role: n.role, text: stripNul(n.text), before: before(n) })), seenIn)
   inOrder.forEach((n, i) => (n.stored = texts[i]))
 }
@@ -299,7 +322,7 @@ async function upsertConversation(
   q: Queryable,
   sourceId: number,
   batchId: number,
-  raw: RawConversation,
+  raw: ExportConversation,
   n: NormalizedConversation,
   stats: ImportStats,
   { mode, unchangedToo }: Storing,
@@ -317,7 +340,8 @@ async function upsertConversation(
     [sourceId, n.externalId],
   )
   // The JSON copy holds every word once more. With 'essential' the original is read from the export file instead.
-  const rawJson = jsonForPostgres(mode === 'essential' ? { update_time: raw.update_time ?? null } : raw)
+  const updateTime = isClaude(raw) ? (n.updatedAt ? n.updatedAt.getTime() / 1000 : null) : raw.update_time ?? null
+  const rawJson = jsonForPostgres(mode === 'essential' ? { update_time: updateTime } : raw)
 
   if (existing && existing.content_hash === n.contentHash) {
     await q.query(
@@ -333,12 +357,15 @@ async function upsertConversation(
   }
 
   if (existing) {
-    // Compare with the newest export already stored (live captures don't count: they are not an export).
-    const [{ t: newestExport }] = await q.query<{ t: number | null }>(
-      `SELECT max((raw->>'update_time')::float8) AS t FROM conversation_versions WHERE conversation_id = $1`,
-      [existing.id],
-    )
-    const storedUpdated = newestExport ? new Date(newestExport * 1000) : null
+    // Only ChatGPT can have a live capture newer than its last export.
+    let storedUpdated = existing.updated_at ? new Date(existing.updated_at) : null
+    if (!isClaude(raw)) {
+      const [{ t: newestExport }] = await q.query<{ t: number | null }>(
+        `SELECT max((raw->>'update_time')::float8) AS t FROM conversation_versions WHERE conversation_id = $1`,
+        [existing.id],
+      )
+      storedUpdated = newestExport ? new Date(newestExport * 1000) : null
+    }
     if (n.updatedAt && storedUpdated && n.updatedAt < storedUpdated) {
       // An older export than what we already hold: keep it for the record, but don't roll the conversation back.
       const known = await q.query('SELECT 1 FROM conversation_versions WHERE conversation_id = $1 AND content_hash = $2', [
@@ -442,7 +469,7 @@ function insertVersion(q: Queryable, conversationId: number, version: number, ba
 function replaceRaw(q: Queryable, conversationId: number, batchId: number, hash: string, rawJson: string, mode: StoreMode) {
   return q.query(
     `UPDATE conversation_versions SET raw = $3::jsonb, batch_id = $4
-      WHERE conversation_id = $1 AND content_hash = $2 AND (raw ? 'mapping') <> $5`,
+      WHERE conversation_id = $1 AND content_hash = $2 AND (raw ? 'mapping' OR raw ? 'chat_messages') <> $5`,
     [conversationId, hash, rawJson, batchId, mode === 'everything'],
   )
 }

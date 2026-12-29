@@ -1,5 +1,5 @@
 /**
- * Import a ChatGPT export from the command line (useful for very large files).
+ * Import a ChatGPT or Claude export from the command line (useful for very large files).
  *   npm run import -- path/to/export.zip [--label "ChatGPT – Director"]
  * Stop the web app first when using the embedded database.
  */
@@ -18,7 +18,7 @@ async function main() {
   const args = process.argv.slice(2)
   const file = args.find((a) => !a.startsWith('--'))
   const labelIdx = args.indexOf('--label')
-  const label = labelIdx >= 0 ? args[labelIdx + 1] : 'ChatGPT'
+  const label = labelIdx >= 0 ? args[labelIdx + 1] : undefined
   if (!file || !fs.existsSync(file)) {
     console.error('Usage: npm run import -- <export.zip | conversations.json> [--label "Account name"]')
     process.exit(1)

@@ -3,7 +3,7 @@ import { requirePageLogin } from '@/lib/auth'
 import { Snippet } from '@/components/Snippet'
 import { Badge, Card, EmptyState, PageHeader, buttonClass, inputClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
-import { ROLE_LABEL, fmtDate, fmtDateTime } from '@/lib/format'
+import { chatSource, fmtDate, fmtDateTime } from '@/lib/format'
 import { MARK_START, search } from '@/lib/search'
 
 type SP = Promise<Record<string, string | string[] | undefined>>
@@ -35,7 +35,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
     <>
       <PageHeader
         title="Search"
-        subtitle="Searches your stored messages with ChatGPT. Use quotes for exact phrases and -word to exclude."
+        subtitle="Search your stored messages. Use quotes for exact phrases and -word to exclude."
       />
       <form className="mb-6 space-y-3">
         <div className="flex gap-2">
@@ -54,7 +54,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
             <select name="role" defaultValue={role} className={`${inputClass} w-auto py-1`}>
               <option value="">Anyone</option>
               <option value="user">You</option>
-              <option value="assistant">ChatGPT</option>
+              <option value="assistant">ChatGPT or Claude</option>
             </select>
           </label>
           <label className="flex items-center gap-1.5">
@@ -98,8 +98,8 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
                   <Link href={`/conversations/${h.conversationId}#m-${h.messageId}`} className="block">
                     <div className="mb-1.5 flex flex-wrap items-center gap-2">
                       <span className="font-medium text-ink">{h.conversationTitle}</span>
-                      <Badge tone={h.role === 'user' ? 'accent' : 'neutral'}>{ROLE_LABEL[h.role ?? ''] ?? h.role ?? 'Message'}</Badge>
-                      {!h.isCanonical && <Badge tone="warn" title="This text was later edited or regenerated in ChatGPT">Earlier version</Badge>}
+                      <Badge tone={h.role === 'user' ? 'accent' : 'neutral'}>{chatSource(h.sourceKind).speaker(h.role)}</Badge>
+                      {!h.isCanonical && <Badge tone="warn" title="This text was later edited or regenerated">Earlier version</Badge>}
                       {h.isShortened && <Badge title="Only a part of this message is stored">Shortened</Badge>}
                       {h.matchedBy.includes('semantic') && !h.matchedBy.includes('keyword') && <Badge tone="ok">Similar meaning</Badge>}
                       <span className="ml-auto text-xs tabular-nums text-ink-3">{fmtDateTime(h.createdAt)}</span>

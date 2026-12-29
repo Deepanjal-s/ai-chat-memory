@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { record } from './ai/llm'
 import type { Db } from './db/client'
-import { STORED_WHY } from './format'
+import { STORED_WHY, chatSource, type SourceKind } from './format'
 import { log } from './logger'
 import { getConversation, type ReaderMessage } from './queries'
 import { retrieve, sourceLink } from './retrieval'
@@ -21,7 +21,7 @@ const REMARKS = 400
 /** Largest id that the database can hold. */
 const MAX_ID = 2_147_483_647
 
-const WRITER: Record<string, string> = { user: 'the user', assistant: 'the AI', tool: 'a tool of the AI', system: 'the system' }
+const WRITER: Record<string, string> = { user: 'the user', tool: 'a tool of the AI', system: 'the system' }
 
 /** An error whose message is meant for the AI tool. All others are hidden from it. */
 class BadInput extends Error {}
@@ -41,7 +41,7 @@ interface Answer {
 }
 
 const day = (iso: string | null) => iso?.slice(0, 10) ?? 'date unknown'
-const writer = (role: string | null) => WRITER[role ?? ''] ?? 'unknown'
+const writer = (role: string | null, kind: SourceKind) => (role === 'assistant' ? chatSource(kind).name : (WRITER[role ?? ''] ?? 'unknown'))
 /** Marks every line, so that no text can pretend to stand outside of its quote. */
 const quote = (text: string) => text.trim().replace(/^/gm, '> ')
 const titleOf = (title: string) => `"${title.replace(/\s+/g, ' ').slice(0, 200)}"`
@@ -79,7 +79,7 @@ async function searchMemory({ db, appUrl }: Context, input: Input<typeof searchI
   const hits = sources.flatMap((s, i) =>
     s.type !== 'message'
       ? []
-      : `${i + 1}. ${titleOf(s.conversationTitle)}, ${day(s.date)}, written by ${writer(s.role)}\n` +
+      : `${i + 1}. ${titleOf(s.conversationTitle)}, ${day(s.date)}, written by ${writer(s.role, s.sourceKind)}\n` +
         `chat_id ${s.conversationId}, message_id ${s.messageId}, ${appUrl}${sourceLink(s)}\n` +
         quote(s.text) +
         (s.truncated ? '\n(Only a part of this message. read_chat can show more of it.)' : ''),
@@ -100,7 +100,7 @@ async function readChat({ db, appUrl }: Context, input: Input<typeof readInput>)
   const room = Math.max(0, input.max_chars - NOTICE.length - intro.length - REMARKS)
   const block = (m: ReaderMessage) => {
     const why = m.storedWhy ? ` (${STORED_WHY[m.storedWhy] ?? 'Shortened'})` : ''
-    return `message_id ${m.id}, ${day(m.createdAt)}, written by ${writer(m.role)}${why}\n${m.text.trim() ? quote(m.text) : ''}`.trimEnd()
+    return `message_id ${m.id}, ${day(m.createdAt)}, written by ${writer(m.role, chat.sourceKind)}${why}\n${m.text.trim() ? quote(m.text) : ''}`.trimEnd()
   }
 
   // A reply says little without the question above it, so that comes along when it is short.
@@ -160,7 +160,7 @@ export function memoryServer(context: Context): McpServer {
     {
       title: 'Search old chats',
       description:
-        "Searches the user's own past ChatGPT conversations and returns the best matching messages, each with its date, chat and link. " +
+        "Searches the user's own past ChatGPT and Claude conversations and returns the best matching messages, each with its date, chat and link. " +
         'Use it when the user refers to something they discussed, decided or wrote before ("as we decided", "that idea from spring"), ' +
         'or when their earlier decisions, preferences or facts about them would change your answer. ' +
         'Search with the specific names and words that the chat would contain.',
@@ -174,7 +174,7 @@ export function memoryServer(context: Context): McpServer {
     {
       title: 'Read an old chat',
       description:
-        "Reads one of the user's past ChatGPT conversations in order. Use it after search_memory, when a found message is not enough " +
+        "Reads one of the user's past ChatGPT or Claude conversations in order. Use it after search_memory, when a found message is not enough " +
         'and you need what was said around it: pass its chat_id and message_id. It says when something was cut and how to go on.',
       inputSchema: readInput,
       annotations: { title: 'Read an old chat', ...READ_ONLY },

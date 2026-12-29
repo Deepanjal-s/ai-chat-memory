@@ -23,11 +23,23 @@ export function fmtBytes(n: number): string {
 
 export const fmtShare = (part: number, whole: number) => `${whole ? Math.round((100 * part) / whole) : 100}%`
 
-export const ROLE_LABEL: Record<string, string> = {
+export type SourceKind = 'chatgpt' | 'claude'
+
+const ROLE_LABEL: Record<string, string> = {
   user: 'You',
-  assistant: 'ChatGPT',
   system: 'System',
   tool: 'Tool',
+}
+
+/** Older saved answers have no source kind. They all came from ChatGPT. */
+export function chatSource(kind: SourceKind = 'chatgpt') {
+  const name = kind === 'claude' ? 'Claude' : 'ChatGPT'
+  const base = kind === 'claude' ? 'https://claude.ai/chat/' : 'https://chatgpt.com/c/'
+  return {
+    name,
+    link: (externalId: string) => base + encodeURIComponent(externalId),
+    speaker: (role: string | null) => role === 'assistant' ? name : ROLE_LABEL[role ?? ''] ?? role ?? 'Message',
+  }
 }
 
 /** Why a message is not stored word for word. The rule is in src/lib/importer/sift.ts. */

@@ -1,4 +1,5 @@
 import type { Db } from './db/client'
+import type { SourceKind } from './format'
 import type { ImportStats } from './importer/import'
 import type { StoreMode } from './settings'
 
@@ -154,10 +155,11 @@ export async function getConversation(db: Db, id: number) {
     missing_since_batch_id: number | null
     first_seen_batch_id: number | null
     last_changed_batch_id: number | null
+    source_kind: SourceKind
     source_label: string
     store_mode: StoreMode
   }>(
-    `SELECT c.*, s.label AS source_label FROM conversations c JOIN sources s ON s.id = c.source_id WHERE c.id = $1`,
+    `SELECT c.*, s.kind AS source_kind, s.label AS source_label FROM conversations c JOIN sources s ON s.id = c.source_id WHERE c.id = $1`,
     [id],
   )
   if (!c) return null
@@ -221,6 +223,7 @@ export async function getConversation(db: Db, id: number) {
     modelSlugs: c.model_slugs ?? [],
     isArchived: c.is_archived,
     missing: c.missing_since_batch_id !== null,
+    sourceKind: c.source_kind,
     sourceLabel: c.source_label,
     storeMode: c.store_mode,
     canonical: rows.filter((r) => r.is_canonical).map(toMsg),

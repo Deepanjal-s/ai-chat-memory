@@ -10,7 +10,7 @@ export function UploadForm() {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
-  const [label, setLabel] = useState('ChatGPT')
+  const [label, setLabel] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [message, setMessage] = useState<{ tone: 'ok' | 'bad' | 'neutral'; text: string } | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -18,7 +18,7 @@ export function UploadForm() {
   function pick(f: File | undefined | null) {
     if (!f) return
     if (!/\.(zip|json)$/i.test(f.name)) {
-      setMessage({ tone: 'bad', text: 'Choose the .zip file from your ChatGPT export (or the conversations.json inside it).' })
+      setMessage({ tone: 'bad', text: 'Choose a ChatGPT or Claude export ZIP or the conversations.json inside it.' })
       return
     }
     setMessage(null)
@@ -32,7 +32,7 @@ export function UploadForm() {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/imports')
     xhr.setRequestHeader('x-filename', encodeURIComponent(file.name))
-    xhr.setRequestHeader('x-source-label', label)
+    if (label.trim()) xhr.setRequestHeader('x-source-label', encodeURIComponent(label.trim()))
     xhr.setRequestHeader('content-type', 'application/octet-stream')
     xhr.upload.onprogress = (e) => e.lengthComputable && setProgress(e.loaded / e.total)
     xhr.onload = () => {
@@ -88,19 +88,19 @@ export function UploadForm() {
           </div>
         ) : (
           <div>
-            <div className="font-medium text-ink">Drop your ChatGPT export here</div>
-            <div className="mt-1 text-sm text-ink-3">or click to choose the .zip file</div>
+            <div className="font-medium text-ink">Drop your ChatGPT or Claude export here</div>
+            <div className="mt-1 text-sm text-ink-3">or click to choose the ZIP or conversations.json</div>
           </div>
         )}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="block flex-1">
-          <span className="mb-1 block text-sm font-medium text-ink-2">Account label</span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} className={inputClass} maxLength={100} disabled={busy} />
+          <span className="mb-1 block text-sm font-medium text-ink-2">Account label (optional)</span>
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Defaults to ChatGPT or Claude" className={inputClass} maxLength={100} disabled={busy} />
         </label>
         <button onClick={upload} disabled={!file || busy} className={buttonClass()}>
-          {busy ? `Uploading ${Math.round((progress ?? 0) * 100)}%` : 'Upload & import'}
+          {progress === 1 ? 'Checking export…' : busy ? `Uploading ${Math.round((progress ?? 0) * 100)}%` : 'Upload & import'}
         </button>
       </div>
 

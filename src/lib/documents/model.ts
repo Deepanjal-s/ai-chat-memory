@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SourceKind } from '../format'
 
 export const DOC_TYPES = {
   project_report: 'Project report',
@@ -44,6 +45,7 @@ export interface DocSource {
   conversationId: number
   conversationTitle: string
   externalId: string
+  sourceKind: SourceKind
   messageId: number
   date: string | null
   origin: string

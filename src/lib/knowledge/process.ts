@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { Llm } from '../ai/llm'
 import type { Db, Queryable } from '../db/client'
+import type { SourceKind } from '../format'
 import { sha256 } from '../hash'
 import { enqueueJob } from '../jobs'
 import { log } from '../logger'
@@ -24,8 +25,9 @@ export interface ProcessResult {
  */
 export async function processConversation(db: Db, conversationId: number, llm: Llm | null, opts: { force?: boolean } = {}): Promise<ProcessResult> {
   const extractor = llm ? `${llm.provider}:${llm.model}` : 'rules-v1'
-  const [conv] = await db.query<{ id: number; title: string; content_hash: string; processed_hash: string | null; processed_by: string | null }>(
-    'SELECT id, title, content_hash, processed_hash, processed_by FROM conversations WHERE id = $1',
+  const [conv] = await db.query<{ title: string; source_kind: SourceKind; content_hash: string; processed_hash: string | null; processed_by: string | null }>(
+    `SELECT c.title, s.kind AS source_kind, c.content_hash, c.processed_hash, c.processed_by
+       FROM conversations c JOIN sources s ON s.id = c.source_id WHERE c.id = $1`,
     [conversationId],
   )
   if (!conv) throw new Error(`Conversation ${conversationId} not found`)
@@ -54,7 +56,7 @@ export async function processConversation(db: Db, conversationId: number, llm: L
       `SELECT e.name FROM entities e JOIN conversation_entities ce ON ce.entity_id = e.id
         GROUP BY e.id, e.name ORDER BY count(*) DESC LIMIT 150`,
     )
-    extraction = await llmExtract(llm, conv.title, messages, known.map((k) => k.name))
+    extraction = await llmExtract(llm, conv.title, messages, known.map((k) => k.name), conv.source_kind)
   } else {
     extraction = heuristicExtract(conv.title, messages)
   }
