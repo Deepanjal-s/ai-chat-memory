@@ -21,6 +21,7 @@
     "@anthropic-ai/sdk": "0.134.0",
     "@electric-sql/pglite": "0.5.10",
     "@electric-sql/pglite-pgvector": "0.0.11",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
     "@opentelemetry/resources": "3.2.0",

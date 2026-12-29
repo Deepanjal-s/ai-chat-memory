@@ -76,6 +76,19 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
+/**
+ * For routes that programs call, which send no Origin. True when a web page of another site sent the request.
+ * With DNS rebinding a page gives its own name this computer's address, so its Origin and Host are equal. Over plain
+ * http only a loopback name is therefore this app; over https the certificate already stops such a page.
+ */
+export function fromOtherSite(request: Request): boolean {
+  const origin = request.headers.get('origin')
+  if (origin === null) return false
+  if (!sameOrigin(request)) return true
+  const { protocol, hostname } = new URL(origin)
+  return protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+}
+
 export function isHttps(request: Request): boolean {
   return request.headers.get('x-forwarded-proto') === 'https' || new URL(request.url).protocol === 'https:'
 }
