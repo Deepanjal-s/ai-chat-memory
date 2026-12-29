@@ -4,14 +4,14 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { config } from '../config'
 import type { Db } from '../db/client'
-import { isChatGptExportZip } from './export-reader'
+import { looksLikeExport } from './export-reader'
 import { registerUpload } from './import'
 
 export interface ScanOptions {
   dir: string
   rawDir: string
   uploadDir: string
-  sourceLabel: string
+  sourceLabel?: string
   /** A file must be unmodified for this long before it is read (so half-downloaded files are skipped). */
   stableMs?: number
   now?: number
@@ -25,9 +25,7 @@ export interface ScanResult {
 }
 
 /**
- * Checks a folder once for ChatGPT export ZIPs that have not been seen before (or that changed) and registers
- * them as imports. Only *.zip files directly in the folder are considered; anything that is not a ChatGPT export
- * is remembered and left alone. The original file is copied, never moved or modified.
+ * Check new or changed ZIP and JSON files directly in the folder. Copy exports and leave the originals alone.
  */
 export async function scanFolder(db: Db, opts: ScanOptions): Promise<ScanResult> {
   const result: ScanResult = { examined: 0, imported: [], errors: [] }
@@ -41,7 +39,7 @@ export async function scanFolder(db: Db, opts: ScanOptions): Promise<ScanResult>
   }
 
   for (const name of names) {
-    if (!/\.zip$/i.test(name)) continue
+    if (!/\.(zip|json)$/i.test(name)) continue
     const file = path.join(opts.dir, name)
     let st: fs.Stats
     try {
@@ -63,7 +61,7 @@ export async function scanFolder(db: Db, opts: ScanOptions): Promise<ScanResult>
     let batchId: number | null = null
     let error: string | null = null
     try {
-      if (await isChatGptExportZip(file)) {
+      if (await looksLikeExport(file)) {
         const reg = await copyAndRegister(db, file, opts)
         batchId = reg.batchId
         status = reg.duplicateOf ? 'duplicate' : 'imported'

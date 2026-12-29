@@ -21,7 +21,7 @@ export default async function ImportPage() {
   return (
     <>
       <AutoRefresh active={active} />
-      <PageHeader title="Import & sync" subtitle="Bring in your ChatGPT history. Re-importing is always safe: only new or changed conversations are added." />
+      <PageHeader title="Import & sync" subtitle="Import ChatGPT or Claude history one export at a time. Later imports add only new or changed conversations." />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-3">
@@ -33,13 +33,9 @@ export default async function ImportPage() {
         </Card>
         <Card className="p-5 text-sm text-ink-2 lg:col-span-2">
           <h2 className="mb-2 font-semibold text-ink">How to get your export</h2>
-          <ol className="list-decimal space-y-1.5 pl-5">
-            <li>In ChatGPT, open <b>Settings → Data controls</b>.</li>
-            <li>Choose <b>Export data</b> and confirm.</li>
-            <li>OpenAI emails a download link (usually within minutes; the link expires after 24 hours).</li>
-            <li>Upload the .zip here. You don’t need to unzip it.</li>
-          </ol>
-          <p className="mt-3 text-ink-3">Repeat monthly (or whenever you like) to keep this archive up to date.</p>
+          <p>In ChatGPT, open <b>Settings → Data controls → Export data</b> and confirm.</p>
+          <p className="mt-2">In Claude, open <b>Settings → Privacy → Export data</b>. The menu names may have changed.</p>
+          <p className="mt-3 text-ink-3">Download the ZIP from the email. You can upload it here without unzipping it.</p>
         </Card>
       </div>
 
@@ -52,8 +48,8 @@ export default async function ImportPage() {
           {watch.enabled ? (
             <>
               <p>
-                New ChatGPT exports saved to <code className="break-all text-ink">{watch.dir}</code> are detected and imported automatically
-                (checked every {watch.intervalSeconds} seconds; the original file is left untouched).
+                The app checks <code className="break-all text-ink">{watch.dir}</code> every {watch.intervalSeconds} seconds for new
+                ChatGPT and Claude exports (ZIP or JSON). It leaves the original files in place.
               </p>
               <p className="text-xs text-ink-3">
                 Last checked {watch.lastScanAt ? fmtDateTime(watch.lastScanAt) : 'not yet'}

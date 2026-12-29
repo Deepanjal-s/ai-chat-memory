@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { chatSource } from '@/lib/format'
 import type { Answer } from '@/lib/qa'
 import { Badge } from './ui'
 
@@ -10,8 +11,6 @@ const CONFIDENCE: Record<string, { label: string; tone: 'ok' | 'warn' | 'bad' | 
   insufficient: { label: 'Not enough information', tone: 'bad' },
   not_assessed: { label: 'Verified records (no AI)', tone: 'neutral' },
 }
-
-const roleName = (r: string | null) => (r === 'user' ? 'You' : r === 'assistant' ? 'ChatGPT' : r ?? 'Message')
 
 /** Renders an answer; every [S#] becomes a link to the exact message it came from. */
 export function AnswerView({ answer }: { answer: Answer }) {
@@ -79,7 +78,7 @@ export function AnswerView({ answer }: { answer: Answer }) {
                     </>
                   ) : (
                     <>
-                      {roleName(s.role)}: {s.text.replace(/\s+/g, ' ').slice(0, 240)}
+                      {chatSource(s.sourceKind).speaker(s.role)}: {s.text.replace(/\s+/g, ' ').slice(0, 240)}
                       {s.text.length > 240 ? '…' : ''}
                     </>
                   )}

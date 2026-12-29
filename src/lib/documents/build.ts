@@ -64,12 +64,13 @@ export async function buildDocument(db: Db, req: DocRequest, llm: Llm | null): P
   // Number sources in order of appearance in the document; items reuse the number of their message.
   const docSources: DocSource[] = []
   const numberFor = new Map<number, number>() // messageId → n
-  const cite = (s: { messageId: number; conversationId: number; conversationTitle: string; externalId: string; date: string | null; origin: string }) => {
+  const cite = (s: Source) => {
     let n = numberFor.get(s.messageId)
     if (!n) {
       n = docSources.length + 1
       numberFor.set(s.messageId, n)
-      docSources.push({ n, messageId: s.messageId, conversationId: s.conversationId, conversationTitle: s.conversationTitle, externalId: s.externalId, date: s.date, origin: s.origin })
+      const { messageId, conversationId, conversationTitle, externalId, sourceKind, date, origin } = s
+      docSources.push({ n, messageId, conversationId, conversationTitle, externalId, sourceKind, date, origin })
     }
     return n
   }

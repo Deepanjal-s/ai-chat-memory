@@ -30,7 +30,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     })
   }
   // When only the essential text is stored, there is no copy in the database: read it from the export file.
-  const raw = rows[0].raw.mapping ? rows[0].raw : await findInExport(rows[0].stored_path, rows[0].external_id).catch(() => null)
+  const versionRaw = rows[0].raw
+  const raw = versionRaw.mapping || versionRaw.chat_messages
+    ? versionRaw
+    : await findInExport(rows[0].stored_path, rows[0].external_id).catch(() => null)
   if (!raw) return Response.json({ error: `The export file ${rows[0].stored_path} is missing, it holds the original` }, { status: 404 })
   await audit('raw_download', `conversation:${id}`, await clientIp(), { version: rows[0].version })
   const safeName = rows[0].external_id.replace(/[^\w.-]/g, '_')

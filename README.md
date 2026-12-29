@@ -1,6 +1,6 @@
 # ai-chat-memory
 
-**A self-hosted, searchable memory of your ChatGPT history that answers questions only from what was actually said,
+**A self-hosted, searchable memory of your ChatGPT and Claude history that answers questions only from what was actually said,
 with a citation to the exact message.** Retrieval changes are measured on the 479 labelled LongMemEval_s questions
 with [memory-recall-bench](https://github.com/Deepanjal-s/memory-recall-bench), so each result below has a number and a source.
 
@@ -29,7 +29,8 @@ reader; [L216-L220](https://github.com/Deepanjal-s/memory-recall-bench/blob/0253
 
 ```mermaid
 flowchart LR
-  A[ChatGPT export ZIP<br/>or browser extension] --> B[Import: normalise,<br/>dedupe, keep originals]
+  A[ChatGPT or Claude export<br/>ZIP or JSON] --> B[Import: normalise,<br/>dedupe, keep originals]
+  X[ChatGPT browser extension] --> B
   B --> C[Chunk: embedding units<br/>of up to 1,500 chars]
   C --> D1[Keyword: Postgres candidates<br/>ordered by BM25]
   C --> D2[Optional embeddings<br/>local bge-small or Voyage]
@@ -81,9 +82,16 @@ npm run build && npm run start
 
 On Linux and macOS `./start-memory.sh` does both and opens the browser; it builds again only when the code changed.
 
-Open http://localhost:3000, sign in, and drop a ChatGPT export ZIP into Downloads (or upload it on **Import & sync**).
-Large exports: stop the app, then `npm run import -- "C:\path\to\export.zip"`. A database created before the
-1,500-character units keeps its old ones until `npm run embed -- --rechunk`.
+Open http://localhost:3000 and sign in. Save a ChatGPT or Claude export ZIP or its `conversations.json` in Downloads,
+or upload it on **Import & sync**. For large exports, stop the app and run
+`npm run import -- "C:\path\to\export.zip"`. The command also accepts the JSON file.
+
+Import each service separately. The app recognises the service from the conversations and keeps the histories
+separate even if they share an account label. If you have several accounts on one service, give each a distinct
+label and reuse it for later uploads or with `--label`. Only a full ZIP can mark chats missing from that source.
+The browser extension captures ChatGPT only.
+
+A database created before the 1,500-character units keeps its old ones until `npm run embed -- --rechunk`.
 
 Server deployment (`docker compose up -d --build`: PostgreSQL 17 + pgvector), the browser extension, backups and
 day-to-day use: [GUIDE.md](GUIDE.md) and [OPERATIONS.md](OPERATIONS.md).
@@ -96,7 +104,7 @@ Most of a chat history is long replies. In **Settings** you choose what imports 
 |---|---|---|
 | What you write | every word | up to 400 words |
 | Your short answer to a question | your words | with the question: "(Are you allergic to nuts?) Yes" |
-| A reply of ChatGPT | every word | up to 25 words whole; of a longer one an outline, and up to 25 rare words that only the search uses |
+| A reply from ChatGPT or Claude | every word | up to 25 words whole; of a longer one an outline, and up to 25 rare words that only the search uses |
 | Small talk, or a message you sent twice | every word | nothing |
 
 - The export files in `DATA_DIR/raw` stay complete, so you can change back at any time. Live captures are the exception:

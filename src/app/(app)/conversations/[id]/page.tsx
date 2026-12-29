@@ -4,7 +4,7 @@ import { requirePageLogin } from '@/lib/auth'
 import { Markdown } from '@/components/Markdown'
 import { Badge, Card, PageHeader, buttonClass } from '@/components/ui'
 import { getDb } from '@/lib/db/client'
-import { STORED_WHY, ROLE_LABEL, fmtDate, fmtDateTime, fmtNum } from '@/lib/format'
+import { STORED_WHY, chatSource, fmtDate, fmtDateTime, fmtNum } from '@/lib/format'
 import { getConversation, type ReaderMessage } from '@/lib/queries'
 import { conversationKnowledge } from '@/lib/knowledge/queries'
 import { ItemList } from '@/components/ItemList'
@@ -20,17 +20,19 @@ export default async function ConversationPage({ params, searchParams }: { param
   const db = await getDb()
   const c = await getConversation(db, id)
   if (!c) notFound()
+  const source = chatSource(c.sourceKind)
   const k = await conversationKnowledge(db, id)
 
   // Off-path versions grouped by the node they branch from, so each edit/regeneration shows next to its replacement.
-  const altByParent = new Map<string, ReaderMessage[]>()
+  const altByParent = new Map<string | null, ReaderMessage[]>()
   for (const m of c.offPath) {
-    if (!m.role || m.isHidden || !m.parentNodeId) continue
+    if (!m.role || m.isHidden) continue
     const list = altByParent.get(m.parentNodeId) ?? []
     list.push(m)
     altByParent.set(m.parentNodeId, list)
   }
   const visible = c.canonical.filter((m) => m.role && (showHidden || !m.isHidden))
+  const visibleParents = new Set(visible.map((m) => m.parentNodeId))
   const hiddenCount = c.canonical.filter((m) => m.role && m.isHidden && m.text.trim()).length
 
   return (
@@ -52,8 +54,8 @@ export default async function ConversationPage({ params, searchParams }: { param
         <Badge>Source: {c.sourceLabel}</Badge>
         {c.modelSlugs.map((m) => <Badge key={m}>{m}</Badge>)}
         {c.branchCount > 0 && <Badge tone="accent">{c.branchCount} edited/regenerated point{c.branchCount === 1 ? '' : 's'}</Badge>}
-        {c.missing && <Badge tone="warn">Not in latest export — possibly deleted in ChatGPT</Badge>}
-        {c.isArchived && <Badge>Archived in ChatGPT</Badge>}
+        {c.missing && <Badge tone="warn">Not in latest export — possibly deleted in {source.name}</Badge>}
+        {c.isArchived && <Badge>Archived in {source.name}</Badge>}
         {c.storeMode === 'essential' && (
           <Badge title={c.versions.length ? 'The complete text is in your export file. “Original JSON” reads it from there.' : 'The complete text comes with your next export.'}>
             Only the essential text is stored
@@ -66,8 +68,8 @@ export default async function ConversationPage({ params, searchParams }: { param
         ) : (
           <Badge tone="warn" title="Only captured live so far; the next official export will confirm it">Live capture only — not yet in an export</Badge>
         )}
-        <a className="text-accent underline" href={`https://chatgpt.com/c/${encodeURIComponent(c.externalId)}`} target="_blank" rel="noopener noreferrer">
-          Open in ChatGPT
+        <a className="text-accent underline" href={source.link(c.externalId)} target="_blank" rel="noopener noreferrer">
+          Open in {source.name}
         </a>
         {hiddenCount > 0 && (
           <Link className="text-accent underline" href={showHidden ? `/conversations/${c.id}` : `/conversations/${c.id}?hidden=1`}>
@@ -80,10 +82,10 @@ export default async function ConversationPage({ params, searchParams }: { param
       <div className="min-w-0">
       <ol className="space-y-4">
         {visible.map((m) => {
-          const alts = m.parentNodeId ? altByParent.get(m.parentNodeId) ?? [] : []
+          const alts = altByParent.get(m.parentNodeId) ?? []
           return (
             <li key={m.id} id={`m-${m.id}`} className="msg rounded-xl">
-              <MessageCard m={m} />
+              <MessageCard m={m} source={source} />
               {alts.length > 0 && (
                 <details className="mt-2 ml-4 text-sm">
                   <summary className="cursor-pointer text-ink-3 hover:text-ink">
@@ -92,7 +94,7 @@ export default async function ConversationPage({ params, searchParams }: { param
                   <ol className="mt-2 space-y-2 border-l-2 border-line pl-3">
                     {alts.map((a) => (
                       <li key={a.id} id={`m-${a.id}`} className="msg rounded-xl">
-                        <MessageCard m={a} alt />
+                        <MessageCard m={a} source={source} alt />
                       </li>
                     ))}
                   </ol>
@@ -144,26 +146,26 @@ export default async function ConversationPage({ params, searchParams }: { param
       </aside>
       </div>
 
-      {c.offPath.some((m) => m.role && !m.isHidden && !altByParent.get(m.parentNodeId ?? '')?.includes(m)) && (
+      {c.offPath.some((m) => m.role && !m.isHidden && !visibleParents.has(m.parentNodeId)) && (
         <p className="mt-6 text-sm text-ink-3">Some messages belong to deeper edited branches and are available through search with “Include edited versions”.</p>
       )}
     </>
   )
 }
 
-function MessageCard({ m, alt = false }: { m: ReaderMessage; alt?: boolean }) {
+function MessageCard({ m, source, alt = false }: { m: ReaderMessage; source: ReturnType<typeof chatSource>; alt?: boolean }) {
   const isUser = m.role === 'user'
   const attachments = (m.metadata.attachments as { name?: string }[] | undefined) ?? []
   return (
     <Card className={`p-4 ${isUser ? 'bg-user' : ''} ${alt ? 'opacity-90' : ''}`}>
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
         <span className={`font-semibold ${isUser ? 'text-accent' : 'text-ink'}`}>
-          {ROLE_LABEL[m.role ?? ''] ?? m.role}
+          {source.speaker(m.role)}
           {m.role === 'tool' && m.authorName ? ` · ${m.authorName}` : ''}
         </span>
         {alt && <Badge tone="warn">Earlier version</Badge>}
         {m.metadata.captured_from === 'browser_extension' && <Badge title="Captured live by the browser extension; time is when it was captured. Confirmed when the next export is imported.">Live capture</Badge>}
-        {m.isHidden && <Badge>Not shown in ChatGPT</Badge>}
+        {m.isHidden && <Badge>Not shown in {source.name}</Badge>}
         {!m.presentInLatest && <Badge tone="warn">Removed in a later export</Badge>}
         {m.modelSlug && <span className="text-ink-3">{m.modelSlug}</span>}
         <span className="ml-auto tabular-nums text-ink-3">{fmtDateTime(m.createdAt)}</span>

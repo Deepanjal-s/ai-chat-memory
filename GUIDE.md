@@ -31,23 +31,32 @@ Part A is for whoever installs it (you or IT). Part B is for the director, day t
 > `powershell -ExecutionPolicy Bypass -File setup.ps1 -DataDir C:\ConversationMemory\data -Password "<password>" [-GeminiKey <key>]`.
 > Add `-NoAutostart`, `-NoShortcut` or `-NoStart` to skip those steps.
 
-### Step 2 — Bring in the full ChatGPT history (official export)
+### Step 2 — Import your ChatGPT or Claude history
 
-1. In ChatGPT, open **Settings → Data controls → Export data → Export**.
-2. OpenAI emails a download link, usually within minutes; the link expires after 24 hours.
-3. Click the link to download the ZIP into the **Downloads** folder. **That's all.** The app detects it within 30
-   seconds, imports it, and starts organising it.
-4. Check progress on **Import & sync** in the app. Each import shows a "Reconciliation passed" check confirming every
-   message was read, and how much of the text is stored.
+1. Request an export in the service you use. Menu names may have changed.
+   - In **ChatGPT**, open **Settings → Data controls → Export data → Export**.
+   - In **Claude**, open **Settings → Privacy → Export data**.
+2. Follow the email link and save the ZIP in **Downloads**. The app imports it automatically. You can also use
+   **Import & sync** to upload the ZIP yourself. Both methods accept the `conversations.json` inside the ZIP too.
+3. Check progress and the import summary on **Import & sync**. Repeat for the other service if you use both.
 
-Repeat about once a month; the dashboard reminds you after 30 days. Re-importing never creates duplicates.
+Keep each export in its own file. The app recognises ChatGPT and Claude from the contents and searches both
+histories together. If you use several accounts on one service, upload manually and use a different account label
+for each. Reuse that label for future exports. Only a full ZIP can mark a chat as missing, and only for that
+service and label. Missing chats stay in the archive.
+
+Claude imports include pasted text from attachments. A file with no text appears by name. The reader follows
+the newest thread and keeps earlier versions. Thinking and tool activity stay in the original export.
+
+Request a fresh export for each service about once a month. Importing the same file again under the same label
+leaves your chats unchanged.
 
 **To save space:** open **Settings → What is stored of your chats** and choose **Only the essential**. What you write stays
 (up to 400 words per message), long replies become a short outline, and small talk is left out. Your export files stay
 complete, and you can change back at any time. Chats that are stored already stay as they are until you press
 **Store them this way too**.
 
-### Step 3 — Live capture in the browser (optional)
+### Step 3 — Live capture in the browser (optional, ChatGPT only)
 
 This saves each ChatGPT conversation a few seconds after each reply, so the memory stays current between exports.
 
@@ -128,13 +137,13 @@ Open it from the desktop shortcut (it runs at `http://localhost:3000`) and sign 
 
 **Labels you will see:**
 - **Confirmed**: you decided it.
-- **Suggested (not confirmed)**: ChatGPT proposed it and you didn't confirm it.
+- **Suggested (not confirmed)**: ChatGPT or Claude proposed it and you didn't confirm it.
 - **Outdated**: a later conversation replaced it.
 - **May have changed**: a later statement looks different; worth a check.
 - **Conflict**: two conversations disagree.
 - **Live capture**: saved by the browser extension and not yet confirmed by an official export.
 
 **Good habits:**
-- Request a ChatGPT export when the dashboard reminds you.
-- Say decisions clearly in ChatGPT ("Decision: we'll go with …"). The app recognises them most reliably that way,
+- Request a fresh export from each service when the dashboard reminds you.
+- Say decisions clearly in your chats ("Decision: we'll go with …"). The app recognises them most reliably that way,
   especially without AI.

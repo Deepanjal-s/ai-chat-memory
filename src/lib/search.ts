@@ -1,6 +1,7 @@
 import type { Db } from './db/client'
 import { record } from './ai/llm'
 import { bm25Scores } from './bm25'
+import type { SourceKind } from './format'
 import { IS_SHORTENED } from './importer/sift'
 import { getEmbeddingProvider, toVectorLiteral, type EmbeddingProvider } from './indexing/embeddings'
 import { config } from './config'
@@ -21,6 +22,7 @@ export interface SearchHit {
   messageId: number
   conversationId: number
   conversationTitle: string
+  sourceKind: SourceKind
   role: string | null
   createdAt: string | null
   isCanonical: boolean
@@ -235,13 +237,14 @@ async function runSearch(
         id: number
         conversation_id: number
         title: string
+        source_kind: SourceKind
         role: string | null
         created_at: Date | string | null
         is_canonical: boolean
         is_shortened: boolean
         headline: string
       }>(
-        `SELECT m.id, m.conversation_id, c.title, m.role, m.created_at, m.is_canonical, ${IS_SHORTENED} AS is_shortened,
+        `SELECT m.id, m.conversation_id, c.title, s.kind AS source_kind, m.role, m.created_at, m.is_canonical, ${IS_SHORTENED} AS is_shortened,
                 CASE WHEN m.tsv @@ replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery
                      THEN ts_headline('english', m.content_text,
                             replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery,
@@ -249,7 +252,7 @@ async function runSearch(
                             CASE WHEN m.stored_why = 'answer' THEN 'HighlightAll=true' ELSE 'MaxFragments=2, MaxWords=35, MinWords=12' END
                               || ', FragmentDelimiter=" … ", StartSel=${MARK_START}, StopSel=${MARK_END}')
                      ELSE left(m.content_text, 280) END AS headline
-           FROM messages m JOIN conversations c ON c.id = m.conversation_id
+           FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN sources s ON s.id = c.source_id
           WHERE m.id = ANY($1::int[])`,
         [ids, q],
       ))
@@ -292,6 +295,7 @@ async function runSearch(
           messageId: id,
           conversationId: d.conversation_id,
           conversationTitle: d.title,
+          sourceKind: d.source_kind,
           role: d.role,
           createdAt: toIso(d.created_at),
           isCanonical: d.is_canonical,

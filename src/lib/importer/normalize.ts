@@ -1,3 +1,4 @@
+import type { SourceKind } from '../format'
 import { sha256, stableStringify } from '../hash'
 import type { StoredText } from './sift'
 
@@ -71,13 +72,13 @@ export interface NormalizedConversation {
 
 export class ConversationFormatError extends Error {}
 
-export function normalizeConversation(raw: RawConversation): NormalizedConversation {
+export function normalizeConversation(raw: RawConversation, kind: SourceKind = 'chatgpt'): NormalizedConversation {
   const externalId = raw.conversation_id ?? raw.id
   if (!externalId || typeof externalId !== 'string') {
     throw new ConversationFormatError('Conversation has no id/conversation_id')
   }
   const mapping = raw.mapping
-  if (!mapping || typeof mapping !== 'object') {
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
     throw new ConversationFormatError(`Conversation ${externalId} has no message mapping`)
   }
   const warnings: string[] = []
@@ -96,7 +97,7 @@ export function normalizeConversation(raw: RawConversation): NormalizedConversat
   }
   const roots = ids.filter((id) => parentOf.get(id) === null)
   if (roots.length === 0 && ids.length > 0) warnings.push('Message tree has no root node')
-  if (roots.length > 1) warnings.push(`Message tree has ${roots.length} root nodes`)
+  if (roots.length > 1 && kind !== 'claude') warnings.push(`Message tree has ${roots.length} root nodes`)
 
   // Canonical path: what the user last saw = current_node back to the root.
   let leaf = raw.current_node ?? null
@@ -135,7 +136,8 @@ export function normalizeConversation(raw: RawConversation): NormalizedConversat
 
   const modelSlugs = new Set<string>()
   let messageCount = 0
-  let branchCount = 0
+  // An edit to Claude's first question creates another root.
+  let branchCount = kind === 'claude' && roots.length > 1 ? 1 : 0
   const nodes: NormalizedNode[] = ids.map((id) => {
     const node = mapping[id] ?? {}
     if ((node.children?.length ?? 0) > 1) branchCount++

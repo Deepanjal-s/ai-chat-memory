@@ -30,7 +30,7 @@ export default async function DashboardPage() {
       <>
         <PageHeader title="Welcome" subtitle="Your conversation archive is empty." />
         {reminder}
-        <EmptyState title="Import your ChatGPT history to get started" action={<ButtonLink href="/import">Import an export</ButtonLink>}>
+        <EmptyState title="Import your ChatGPT or Claude history to get started" action={<ButtonLink href="/import">Import an export</ButtonLink>}>
           Nothing is lost or duplicated, and newer exports can be imported at any time.
         </EmptyState>
       </>
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Conversations" value={fmtNum(stats.conversations)} />
-        <Stat label="Messages" value={fmtNum(stats.messages)} hint="Your messages and ChatGPT replies" />
+        <Stat label="Messages" value={fmtNum(stats.messages)} hint="Your messages and assistant replies" />
         <Stat
           label="Semantic index"
           value={stats.chunks ? `${Math.round((stats.embedded / stats.chunks) * 100)}%` : '—'}
@@ -64,7 +64,7 @@ export default async function DashboardPage() {
         <Stat
           label="Not in latest export"
           value={fmtNum(stats.missing)}
-          hint={stats.missing ? 'Kept here; deleted in ChatGPT?' : 'Archive matches ChatGPT'}
+          hint={stats.missing ? 'Still saved here' : 'No chats marked missing'}
         />
       </div>
 

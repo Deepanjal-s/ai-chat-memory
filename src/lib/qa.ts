@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { getLlm, type Llm } from './ai/llm'
 import type { Db } from './db/client'
+import { chatSource } from './format'
 import { KIND_LABEL, STATUS_LABEL } from './knowledge/types'
 import { recall, step, type SpanHandle } from './trace'
 import { detectEntities, itemNumberMap, limitMemoryHits, parseTimeWindow, retrieve, type Source } from './retrieval'
@@ -42,7 +43,7 @@ const ANSWER_JSON_SCHEMA = {
   },
 }
 
-const SYSTEM = `You answer a company director's questions using ONLY the numbered sources from their own past ChatGPT conversations.
+const SYSTEM = `You answer a company director's questions using ONLY the numbered sources from their own past conversations.
 
 Rules:
 - Cite every factual sentence with source numbers like [S3] or [S2][S5]. Never cite a number that is not listed.
@@ -167,7 +168,8 @@ export function renderSources(sources: Source[]): string {
         ].filter(Boolean)
         return `[S${s.n}] (${flags.join(' · ')}) ${where}\nStatement: ${s.statement}\nQuote: "${s.quote}"`
       }
-      return `[S${s.n}] (MESSAGE by ${s.role === 'user' ? 'the director' : s.role === 'assistant' ? 'ChatGPT' : s.role}) ${where}\n${s.text}${s.truncated ? '\n[…message continues]' : ''}`
+      const who = s.role === 'user' ? 'the director' : chatSource(s.sourceKind).speaker(s.role)
+      return `[S${s.n}] (MESSAGE by ${who}) ${where}\n${s.text}${s.truncated ? '\n[…message continues]' : ''}`
     })
     .join('\n\n')
 }
@@ -225,7 +227,7 @@ function localAnswer(sources: Source[], question = ''): Pick<Answer, 'answer' | 
     parts.push('**Most relevant passages**')
     for (const p of passages) {
       if (p.type !== 'message') continue
-      const who = p.role === 'user' ? 'You' : p.role === 'assistant' ? 'ChatGPT' : p.role
+      const who = chatSource(p.sourceKind).speaker(p.role)
       const excerpt = p.text.replace(/\s+/g, ' ').slice(0, 220)
       parts.push(`- ${who}, “${p.conversationTitle}” (${p.date ? p.date.slice(0, 10) : 'undated'}): “${excerpt}${p.text.length > 220 ? '…' : ''}” [S${p.n}]`)
     }

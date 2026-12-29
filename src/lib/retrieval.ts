@@ -1,5 +1,6 @@
 import type { Db } from './db/client'
 import { config } from './config'
+import type { SourceKind } from './format'
 import { IS_SHORTENED } from './importer/sift'
 import { normalizeEntityName } from './knowledge/types'
 import { search } from './search'
@@ -16,6 +17,7 @@ export interface ItemSource {
   conversationId: number
   conversationTitle: string
   externalId: string
+  sourceKind: SourceKind
   date: string | null
   /** Set when a later item replaces this one. */
   supersededBy: number | null
@@ -30,6 +32,7 @@ export interface MessageSource {
   conversationId: number
   conversationTitle: string
   externalId: string
+  sourceKind: SourceKind
   role: string | null
   date: string | null
   text: string
@@ -112,6 +115,7 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
     conversation_id: number
     title: string
     external_id: string
+    source_kind: SourceKind
     effective_at: Date | null
     origin: string
     superseded_by: number | null
@@ -121,7 +125,7 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
     `WITH tq AS (SELECT CASE WHEN websearch_to_tsquery('english', $2)::text = '' THEN NULL
                         ELSE replace(websearch_to_tsquery('english', $2)::text, ' & ', ' | ')::tsquery END AS q)
      SELECT k.id, k.kind, k.status, k.statement, ev.quote, ev.message_id, k.conversation_id, c.title, c.external_id,
-            k.effective_at, m.origin,
+            s.kind AS source_kind, k.effective_at, m.origin,
             (SELECT r.from_item FROM item_relations r WHERE r.to_item = k.id AND r.type = 'supersedes' LIMIT 1) AS superseded_by,
             (SELECT array_agg(CASE WHEN r.to_item = k.id THEN r.from_item ELSE r.to_item END) FROM item_relations r
               WHERE r.type = 'contradicts' AND (r.to_item = k.id OR r.from_item = k.id)) AS contradicted_by,
@@ -129,7 +133,8 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
        FROM knowledge_items k
        JOIN evidence ev ON ev.item_id = k.id
        JOIN messages m ON m.id = ev.message_id
-       JOIN conversations c ON c.id = k.conversation_id, tq
+       JOIN conversations c ON c.id = k.conversation_id
+       JOIN sources s ON s.id = c.source_id, tq
       WHERE (EXISTS (SELECT 1 FROM item_entities ie WHERE ie.item_id = k.id AND ie.entity_id = ANY($1::int[]))
              OR (tq.q IS NOT NULL AND k.tsv @@ tq.q
                  -- When the question names a project, keyword matches must come from that project's conversations.
@@ -163,14 +168,17 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
         conversation_id: number
         title: string
         external_id: string
+        source_kind: SourceKind
         role: string | null
         created_at: Date | null
         content_text: string
         is_shortened: boolean
         origin: string
       }>(
-        `SELECT m.id, m.conversation_id, c.title, c.external_id, m.role, m.created_at, m.content_text, ${IS_SHORTENED} AS is_shortened, m.origin
-           FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.id = ANY($1::int[])`,
+        `SELECT m.id, m.conversation_id, c.title, c.external_id, s.kind AS source_kind, m.role, m.created_at,
+                m.content_text, ${IS_SHORTENED} AS is_shortened, m.origin
+           FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN sources s ON s.id = c.source_id
+          WHERE m.id = ANY($1::int[])`,
         [msgIds],
       )
     : []
@@ -190,6 +198,7 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
       conversationId: i.conversation_id,
       conversationTitle: i.title,
       externalId: i.external_id,
+      sourceKind: i.source_kind,
       date: iso(i.effective_at),
       supersededBy: i.superseded_by,
       contradictedBy: i.contradicted_by ?? [],
@@ -208,6 +217,7 @@ async function runRetrieve(db: Db, scope: RetrievalScope, span: SpanHandle): Pro
       conversationId: m.conversation_id,
       conversationTitle: m.title,
       externalId: m.external_id,
+      sourceKind: m.source_kind,
       role: m.role,
       date: iso(m.created_at),
       text: m.content_text.length > LIMIT ? m.content_text.slice(0, LIMIT) : m.content_text,
