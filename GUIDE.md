@@ -90,6 +90,23 @@ To set it up:
 - Google may also use content sent on the free tier to improve its products.
 - Every call to an AI service is listed on the **Status** page.
 
+### Step 5 — Search the memory from other AI tools (optional)
+
+Claude Code, Codex and Cursor can look things up in your old chats while you work with them.
+
+**Read this first:** what a tool reads here is sent to the company behind that tool.
+
+1. In the app, open **Settings → Use this memory in other AI tools**, type a name for the tool and click **Create read
+   token**.
+2. Copy the lines for your tool. The token is shown only once.
+   - Claude Code: run the command in a terminal.
+   - Codex: add the lines to `~/.codex/config.toml`.
+   - Cursor: add the lines to `~/.cursor/mcp.json`. If the file already has `mcpServers`, add only the `chat-memory` part.
+3. Restart the tool and ask, for example: "Search my old chats: what did we decide about the database?"
+
+The app must be running. Make one token for each tool, so that you can stop one without the others. **Status → Data sent
+outside this server** shows how much was read (provider `mcp`).
+
 ### Keeping it healthy
 
 | Task | How |
@@ -99,6 +116,7 @@ To set it up:
 | **Problems** | **Status** shows failed background work (with **Retry**), capture errors and AI errors. Logs are in `<data folder>\logs` and `logs\server.log` in the app folder. |
 | **Forgot the password** | Run `npm run set-password` in the app folder, type the new password twice, and restart the app. |
 | **Disconnect a browser** | Settings → Connected browsers → **Revoke**. |
+| **Stop an AI tool from reading** | Settings → Use this memory in other AI tools → **Revoke**. |
 
 ### Using it from more than one computer (optional)
 
