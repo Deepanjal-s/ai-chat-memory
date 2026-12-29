@@ -3,7 +3,7 @@
 Status: Proposal v1 (2026-11-02). **Implemented**, with these changes from the proposal:
 - **Stack:** TypeScript/Next.js instead of Python/FastAPI. Embedded PGlite for a single PC, PostgreSQL + pgvector on a
   server.
-- **Collection:** ChatGPT exports plus a capture extension; see CAPTURE_RESEARCH.md.
+- **Collection:** ChatGPT and Claude exports plus a capture extension; see CAPTURE_RESEARCH.md.
 - **No AI by default:** the AI provider is optional (rule-based extraction and record-only answers when off).
 - **Tracing:** `src/lib/trace.ts` records each recall as OpenTelemetry spans (off by default). Its provider is not
   registered globally, because Next.js would then export its own request spans, whose URLs contain search queries.

@@ -14,9 +14,9 @@ interface ClaudeMessage {
   updated_at?: string
   parent_message_uuid?: string | null
   text?: string | null
-  content?: { type: string; text?: string | null }[] | null
-  attachments?: ClaudeFile[] | null
-  files?: ClaudeFile[] | null
+  content?: ({ type: string; text?: string | null } | null)[] | null
+  attachments?: (ClaudeFile | null)[] | null
+  files?: (ClaudeFile | null)[] | null
 }
 
 export interface ClaudeConversation {
@@ -41,14 +41,15 @@ function seconds(iso?: string): number | null {
 }
 
 function message(m: ClaudeMessage) {
-  const files = [...(m.attachments ?? []), ...(m.files ?? [])]
+  // One empty entry must not cost the whole chat.
+  const files = [...(m.attachments ?? []), ...(m.files ?? [])].filter((f) => !!f)
   const parts: string[] = []
   for (const part of m.content ?? []) {
-    if (part.type === 'text' && part.text?.trim()) parts.push(part.text)
+    if (part?.type === 'text' && part.text?.trim()) parts.push(part.text)
   }
   if (!parts.length && m.text?.trim()) parts.push(m.text)
   // A long paste can be the only text in a message.
-  for (const a of m.attachments ?? []) if (a.extracted_content?.trim()) parts.push(a.extracted_content)
+  for (const a of m.attachments ?? []) if (a?.extracted_content?.trim()) parts.push(a.extracted_content)
   const filesOnly = files.length > 0 && !parts.length
   if (filesOnly) {
     for (const f of files) parts.push(`[${f.file_name || 'file'}]`)
