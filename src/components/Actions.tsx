@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import type { StoreMode } from '@/lib/settings'
+import type { StoreMode, TokenScope } from '@/lib/settings'
 import { buttonClass } from './ui'
 
 /** A button that POSTs (or DELETEs) to an API route, shows the outcome, and refreshes the page. */
@@ -62,11 +62,16 @@ export function ActionButton({
   )
 }
 
-/** Creates an extension pairing token and shows it once. */
-export function TokenCreator() {
+const TOKEN_FORM = {
+  capture: { label: 'Chrome on office PC', button: 'Create pairing token' },
+  read: { label: 'Claude Code on this PC', button: 'Create read token' },
+}
+
+/** Creates a token for the browser extension or for another AI tool, and shows it once. */
+export function TokenCreator({ scope }: { scope: TokenScope }) {
   const router = useRouter()
   const [token, setToken] = useState<string | null>(null)
-  const [label, setLabel] = useState('Chrome on office PC')
+  const [label, setLabel] = useState(TOKEN_FORM[scope].label)
   const [error, setError] = useState<string | null>(null)
   return (
     <div className="space-y-2">
@@ -76,28 +81,53 @@ export function TokenCreator() {
           className={buttonClass()}
           onClick={async () => {
             setError(null)
-            const res = await fetch('/api/extension-tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label }) })
-            const json = await res.json()
+            const res = await fetch('/api/extension-tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ label, scope }) })
+            const json = await res.json().catch(() => ({}))
             if (!res.ok) return setError(json.error ?? 'Failed')
             setToken(json.token)
             router.refresh()
           }}
         >
-          Create pairing token
+          {TOKEN_FORM[scope].button}
         </button>
       </div>
       {error && <p className="text-sm text-bad">{error}</p>}
       {token && (
-        <div className="rounded-lg border border-ok bg-ok-soft p-3 text-sm">
-          <p className="mb-1 font-medium text-ok">Copy this token into the extension’s settings now. It will not be shown again.</p>
-          <code className="block break-all rounded bg-panel px-2 py-1 text-ink">{token}</code>
-          <button className="mt-2 text-sm text-accent underline" onClick={() => navigator.clipboard.writeText(token)}>
-            Copy to clipboard
-          </button>
+        <div className="space-y-3 rounded-lg border border-ok bg-ok-soft p-3 text-sm">
+          <p className="font-medium text-ok">
+            {scope === 'read' ? 'Copy the lines for your tool now.' : 'Copy this token into the extension’s settings now.'} The token will not be shown again.
+          </p>
+          {scope === 'read' ? toolSettings(token).map((t) => <CopyText key={t.title} {...t} />) : <CopyText text={token} />}
         </div>
       )}
     </div>
   )
+}
+
+function CopyText({ title, text }: { title?: string; text: string }) {
+  return (
+    <div>
+      {title && <p className="mb-1 text-ink-2">{title}</p>}
+      <pre className="whitespace-pre-wrap break-all rounded bg-panel px-2 py-1 text-xs text-ink">{text}</pre>
+      <button className="mt-1 text-sm text-accent underline" onClick={() => navigator.clipboard.writeText(text)}>
+        Copy to clipboard
+      </button>
+    </div>
+  )
+}
+
+/** What each tool needs to reach src/app/api/mcp. Only called in the browser, which knows the address of this app. */
+function toolSettings(token: string): { title: string; text: string }[] {
+  const url = `${window.location.origin}/api/mcp`
+  const auth = `Bearer ${token}`
+  return [
+    { title: 'Claude Code: run this in a terminal', text: `claude mcp add --transport http chat-memory ${url} --header "Authorization: ${auth}"` },
+    { title: 'Codex: add this to ~/.codex/config.toml', text: `[mcp_servers.chat-memory]\nurl = "${url}"\nhttp_headers = { Authorization = "${auth}" }` },
+    {
+      title: 'Cursor: add this to ~/.cursor/mcp.json',
+      text: JSON.stringify({ mcpServers: { 'chat-memory': { url, headers: { Authorization: auth } } } }, null, 2),
+    },
+  ]
 }
 
 /** Live capture is opt-in: turning it on requires acknowledging the terms-of-service note. */

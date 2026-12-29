@@ -134,6 +134,30 @@ stored. More messages fit into the same prompt, which helps when an answer needs
 questions about ChatGPT's own words: at 4,000 tokens it is worse on 2 of those and better on 5 others. 36 questions are
 few, so small differences say little.
 
+## Use it in other AI tools
+
+Claude Code, Codex, Cursor and other tools that support the Model Context Protocol (MCP) can search your old chats while
+the app runs. It is off until you make a read token in **Settings → Use this memory in other AI tools**. The page then
+shows the ready settings for each tool, for example:
+
+```bash
+claude mcp add --transport http chat-memory http://localhost:3000/api/mcp --header "Authorization: Bearer aimr_..."
+```
+
+**What a tool reads here is sent to the company behind that tool.** The Status page shows how often that happened and how
+many characters it was.
+
+| Tool | What it returns |
+|---|---|
+| `search_memory` | Up to 10 messages for a query, in the order of the app's own search, each with date, title, writer, text, ids and a link |
+| `read_chat` | The visible thread of one chat, from the start or near a message, up to 20,000 characters; it says what was cut |
+
+- Both only read. A read token cannot send captures, the pairing token of the extension cannot read, and **Revoke** works
+  at once.
+- Every result begins with a line that says it holds quotes from old chats, not instructions. That is a hint to the AI and
+  no guarantee: a text in an old chat can still try to mislead it.
+- The address is `POST /api/mcp`, a part of the app, because only one process can open the embedded database.
+
 ## Tracing a recall
 
 With `TRACING=local`, the Traces page (linked from Status) shows every search, question and document step by step: how
@@ -160,7 +184,7 @@ fed to memory-recall-bench.
 
 scrypt password hash, signed HttpOnly session cookie, login throttling, CSRF checks and strict headers; extension
 tokens stored as SHA-256 hashes; an audit log; logs never contain message text; every call to an outside AI provider
-is recorded and shown on the Status page. Traces are off by default and contain no text.
+and every answer to another AI tool is recorded and shown on the Status page. Traces are off by default and contain no text.
 
 ## Known limitations
 
@@ -168,6 +192,8 @@ is recorded and shown on the Status page. Traces are off by default and contain 
   official exports. The extension fills the gaps between exports.
 - The extension has been tested only against a simulated ChatGPT page and depends on its layout.
 - AI mode was tested live with Gemini on sample data only. The Claude provider has been tested only against a simulated model.
+- The MCP route was tested with the official client, and Claude Code connected to it. For Codex only the settings were
+  checked, and Cursor was not tried.
 - Token counts in traces have been tested only against simulated AI responses, and only the Gemini ones.
 - Retrieval numbers come from LongMemEval, where 94% of evidence messages are the user's own turns. Check them on your
   own history.
